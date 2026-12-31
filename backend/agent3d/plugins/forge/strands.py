@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import Any
 
 import numpy as np
@@ -132,19 +132,24 @@ class Profile:
 _GX, _GW = np.polynomial.legendre.leggauss(16)
 
 
+@lru_cache(maxsize=512)
+def _weights(knots: bytes, count: int, degree: int, a: float, b: float) -> tuple[np.ndarray, np.ndarray]:
+    """Lo que pesa cada polo, y su derivada, en los puntos de la cuenta: vale para todas las secciones a la vez."""
+    f = BSpline(np.frombuffer(knots), np.eye(count), degree)
+    t = (a + b) / 2 + (b - a) / 2 * _GX
+    return f(t), f.derivative()(t)
+
+
 def _measure(loop: tuple[Side, ...]) -> tuple[np.ndarray, np.ndarray]:
     """Área y momentos de un bucle, por Green."""
     area, first = 0.0, 0.0
     for x in loop:
         for a, b in zip(np.unique(x.knots)[:-1], np.unique(x.knots)[1:], strict=True):
-            t = (a + b) / 2 + (b - a) / 2 * _GX
-            rows, slopes = [], []
-            for poles in x.poles:
-                f = BSpline(x.knots, np.concatenate((poles * x.weights[:, None], x.weights[:, None]), axis=1), x.degree)
-                v, d = f(t), f.derivative()(t)
-                rows.append(v[:, :2] / v[:, 2:])
-                slopes.append((d[:, :2] - rows[-1] * d[:, 2:]) / v[:, 2:])
-            p, d = np.array(rows), np.array(slopes)
+            base, slope = _weights(x.knots.tobytes(), len(x.weights), x.degree, float(a), float(b))
+            w, dw = (base @ x.weights)[:, None], (slope @ x.weights)[:, None]
+            poles = x.poles * x.weights[:, None]
+            p = base @ poles / w
+            d = (slope @ poles - p * dw) / w
             cross = (p[:, :, 0] * d[:, :, 1] - p[:, :, 1] * d[:, :, 0]) * _GW * (b - a) / 2
             area = area + cross.sum(axis=1) / 2
             first = first + np.einsum("ij,ijk->ik", cross, p) / 3

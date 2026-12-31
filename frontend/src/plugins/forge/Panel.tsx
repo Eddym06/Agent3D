@@ -6,6 +6,7 @@ import { getScene } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { Button, IconButton, NumberInput, Segmented, Slider } from "../../ui";
 import { select } from "../viewer/state";
+import { RouteCard } from "./RouteCard";
 import { change, type Check, type Design, designed, facesOf, load, move, ownerOf, type Param, rest, settle, stride, subject, useForge, type Value, versionOf } from "./state";
 
 const show = (p: Param, v: Value) => (typeof v === "string" ? v : `${num(v, 2)}${p.unit ? ` ${p.unit}` : ""}`);
@@ -55,14 +56,15 @@ function Text({ d }: { d: Design }) {
 function Editor({ part }: { part: string }) {
   const version = useStore((s) => versionOf(s, part)), advanced = useStore((s) => s.ui.advanced), { design, key, moving, live, error, saving } = useForge();
   useEffect(() => { if (!useForge.getState().saving && useForge.getState().key !== version) void load(part, version); }, [part, version, saving]);
-  useEffect(() => () => { rest(); useForge.setState({ lit: null }); }, [part]);
+  useEffect(() => () => { rest(); useForge.setState({ lit: null, step: null, point: null }); }, [part]);
   const d = design?.part === part ? design : null;
   const trouble = error && <p className="forge-error" role="alert"><strong>{error.message.replace(/^Línea \d+: /, "")}</strong>{error.hint && <small>{error.hint}</small>}</p>;
   if (!d) return trouble || <p className="muted">{t("forge.reading")}</p>;
   if (!d.in_sync) return <div className="forge"><p className="forge-error"><strong>{t("forge.drift")}</strong><small>{t("forge.driftHint")}</small></p><div className="forge-row"><Button icon={ArrowCounterClockwise} busy={saving} onClick={() => void change({ source: d.source, drift: "discard" })}>{t("forge.back")}</Button></div></div>;
   const now = live ?? d, warnings = now.warnings;
   return <div className="forge" data-busy={saving || (key !== version) || undefined}>
-    {d.params.length ? d.params.map((p) => <Measure key={p.name} p={p} value={moving[p.name] ?? p.value} />) : <p className="muted">{t("forge.noMeasures")}</p>}
+    {d.routes.length > 0 && <RouteCard d={d} />}
+    {d.params.length ? d.params.map((p) => <Measure key={p.name} p={p} value={moving[p.name] ?? p.value} />) : !d.routes.length && <p className="muted">{t("forge.noMeasures")}</p>}
     <p className="forge-size"><span className="muted">{t("forge.size")}</span> <span className="mono">{now.size.map((v) => num(v, 1)).join(" × ")}</span> <small className="muted">mm</small></p>
     {trouble}
     {!!now.checks?.length && <Rules checks={now.checks} />}

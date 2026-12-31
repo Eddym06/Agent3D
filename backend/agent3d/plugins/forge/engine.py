@@ -198,6 +198,7 @@ class Result:
     mounts: dict[str, MountOut] = field(default_factory=dict)  # Puntos de montaje, por paso
     copied: list[tuple[str, str, str]] = field(default_factory=list)  # (paso, pieza, punto) de cada patrón tomado de otra
     gears: list[GearOut] = field(default_factory=list)  # Engranajes rectos, coronas y cremalleras de sus pasos
+    strands: dict[str, tuple[Any, Any]] = field(default_factory=dict)  # De cada pieza larga, sus campos ya calculados y su recorrido: lo que se edita a mano
 
 
 @dataclass
@@ -232,6 +233,7 @@ class PieceOut:
     copied: list[tuple[str, str, str]] = field(default_factory=list)
     gears: list[GearOut] = field(default_factory=list)
     rails: dict[str, Any] = field(default_factory=dict)  # Recorridos de sus pasos que son piezas largas
+    strands: dict[str, tuple[Any, Any]] = field(default_factory=dict)
 
 
 @dataclass
@@ -865,6 +867,7 @@ class Engine:
         if self.route is not None:
             record["route"] = self.route
             self.rails[full] = self.rail
+            self.out.strands[full] = a, self.rail
         self.out.steps.append(record)
 
     def _settle(self, a: Any, scope: Scope) -> None:
@@ -2968,10 +2971,10 @@ def _use_overrides(stmt: s.Stmt, sub_block: s.Block, scope: Scope) -> dict[str, 
 
 def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                         density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
-                        bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None) -> _BuiltAssembly:
+                        bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True) -> _BuiltAssembly:
     """Ejecuta un conjunto; si viene de la biblioteca, un fallo dice de qué componente es."""
     try:
-        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought, shifted)
+        return _run_assembly_block_inner(program, block, given, inherited_settings, original, cache, quick, density, depth, stack, templates, bought, shifted, overlaps)
     except A3DError as error:
         if not block.library:
             raise
@@ -2983,7 +2986,7 @@ def _run_assembly_block(program: s.Program, block: s.Block, given: dict[str, Any
 
 def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[str, Any], inherited_settings: dict[str, str], original: Any, cache: Cache | None, quick: bool,
                               density: Callable[[str], float] | None, depth: int, stack: tuple[str, ...], templates: dict[Any, _BuiltAssembly],
-                              bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None) -> _BuiltAssembly:
+                              bought: Callable[[str], Any] | None = None, shifted: dict[str, np.ndarray] | None = None, overlaps: bool = True) -> _BuiltAssembly:
     """Ejecuta un conjunto en sus propios ejes: piezas, copias, subconjuntos, uniones y encajes."""
     common_stmts = [x for x in block.body if x.kind in ("param", "let", "must", "set")]
     common_engine = Engine(program, original, cache, quick, bought=bought)
@@ -3016,7 +3019,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
             crew.made_here(item.name, sub.trail)
         out = PieceOut(item.name, item.label or item.name, sub.body, np.eye(4), dict(sub.out.settings), list(sub.out.params), list(sub.out.steps), list(sub.out.checks),
                        list(dict.fromkeys(sub.notes)), list(sub.out.skipped), sub.out.reused, dict(sub.out.flat),
-                       bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears), rails=dict(sub.rails))
+                       bought=sub.out.bought, mounts=dict(sub.out.mounts), copied=list(sub.out.copied), gears=list(sub.out.gears), rails=dict(sub.rails), strands=dict(sub.out.strands))
         piece_sources[item.name] = _PieceSource(line, out, scope)
         skipped += out.skipped
         reused += out.reused
@@ -3062,7 +3065,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
         key = (node, tuple(sorted((k, _freeze(v)) for k, v in overrides.items())), tuple(sorted(common_settings.items())))
         template = templates.get(key)
         if template is None:
-            template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought)
+            template = _run_assembly_block(program, declared_subs[st.word], overrides, common_settings, original, cache, quick, density, depth + 1, (*stack, node), templates, bought, None, overlaps)
             templates[key] = template
             reused += template.result.reused
         extra_checks += template.result.checks
@@ -3141,7 +3144,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     groups_of = [{state.out.name for state in group} for name in use_sources for group in copies_by_source[name]]
     crossed: list[str] = []
     try:
-        if shifted and routed:  # Una pieza que va de unas a otras se mira contra lo que hay donde está de verdad
+        if not overlaps:
+            pass
+        elif shifted and routed:  # Una pieza que va de unas a otras se mira contra lo que hay donde está de verdad
             there = [replace(p, matrix=shifted[p.name] @ p.matrix) if p.name in shifted else p for p in pieces]
             notes += _check_overlaps([p for p in pieces if p.name not in routed], groups_of)
             try:
@@ -3212,8 +3217,9 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
 
 
 def make_assembly(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
-                  bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None) -> AssemblyResult:
-    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples. Sin `travels`, las reglas clear y reach se saltan.
+                  bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None,
+                  overlaps: bool = True) -> AssemblyResult:
+    """Texto de un bloque `assembly` → piezas colocadas, uniones y encajes como datos simples. Sin `travels`, las reglas clear y reach se saltan; sin `overlaps`, no se mira si dos piezas se cortan.
     `bought` busca la forma de cada pieza comprada por su identificador: recibe el nombre y devuelve un Shape."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
@@ -3233,7 +3239,7 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
     if late:
         block = replace(block, body=[x for x in block.body if x not in late])
         program = replace(program, part=block, assembly=block)
-    built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought, shifted)
+    built = _run_assembly_block(program, block, params or {}, {}, original, cache, quick, density, 0, (), {}, bought, shifted, overlaps)
     built.result.skipped += [f"{x.kind} {x.name}" for x in late]
     # Un componente de la biblioteca de una sola pieza (un soporte) se puede usar solo, como dice su ficha.
     if len(built.result.pieces) < 2 and not any(x.kind == "use" and x.library for x in block.body):
@@ -3242,14 +3248,15 @@ def make_assembly(source: str, params: dict[str, Any] | None = None, original: A
 
 
 def make(source: str, params: dict[str, Any] | None = None, original: Any = None, density: Callable[[str], float] | None = None, cache: Cache | None = None, quick: bool = False,
-         bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None) -> Result | AssemblyResult:
+         bought: Callable[[str], Any] | None = None, travels: bool = True, shifted: dict[str, np.ndarray] | None = None,
+         overlaps: bool = True) -> Result | AssemblyResult:
     """Texto → pieza (o conjunto, con make_assembly). `density` da los kg/m³ de un material, para los `must` de masa.
     `original` es la forma de un STEP para `import original`; `bought` da la forma de cada pieza comprada por su identificador."""
     from . import ops  # noqa: F401  Al cargarse, las operaciones se registran solas
 
     program = s.parse(source)
     if program.assembly is not None:
-        return make_assembly(source, params, original, density, cache, quick, bought, travels, shifted)
+        return make_assembly(source, params, original, density, cache, quick, bought, travels, shifted, overlaps)
     e = Engine(program, original, cache, quick, bought=bought)
     material = next((x for x in program.part.body if x.kind == "set" and x.word == "material"), None)
     if material is not None and density is not None:

@@ -381,10 +381,12 @@ def strand(a: Any, h: float, k: int) -> Drawn:
     def outline(s: np.ndarray) -> np.ndarray:
         return np.broadcast_to(rim, (len(s), *rim.shape)) if p.steady else p.at(sizes(s)).outline()
 
-    return _made(a, p, route, sizes, outline, rim, notes)
+    made = _made(a, p, route, sizes, outline, rim, notes, tuple(x.center if isinstance(x, Wheel) else x.at if x.to is None else (x.at + x.to) / 2 for x in plan.items))
+    return replace(made, rail=replace(made.rail, frame=np.diag((1.0, 1.0, float(k), 1.0))))
 
 
-def _made(a: Any, p: Profile, route: Route, sizes: Callable[[np.ndarray], Dims], outline: Callable[[np.ndarray], np.ndarray], rim: np.ndarray, notes: list[str]) -> Drawn:
+def _made(a: Any, p: Profile, route: Route, sizes: Callable[[np.ndarray], Dims], outline: Callable[[np.ndarray], np.ndarray], rim: np.ndarray, notes: list[str],
+          marks: tuple[np.ndarray, ...] = ()) -> Drawn:
     """El sólido, con sus extremos, y lo que se cuenta de él."""
     _fits(route, p, outline, rim)
     ends = _ends(a, p, route, outline)
@@ -401,7 +403,7 @@ def _made(a: Any, p: Profile, route: Route, sizes: Callable[[np.ndarray], Dims],
         facts["draft"] = True
         notes.append("La caída es aproximada: cuelga como un hilo sin rigidez, y no cambia si se mueve. Tómala como borrador.")
     said = f"({NAMES[p.kind]}{', ' + p.said if p.said else ''}). Largo {mm(route.length)} mm, " + (f"radio mínimo {mm(tight[0])} mm" if tight else "recto")
-    return Drawn(made.shape, names=made.names, notes=tuple(notes), said=said, route=facts, rail=rail(route, outline, core))
+    return Drawn(made.shape, names=made.names, notes=tuple(notes), said=said, route=facts, rail=replace(rail(route, outline, core), marks=marks, frame=np.eye(4)))
 
 
 def _along(a: Any, p: Profile) -> Drawn:

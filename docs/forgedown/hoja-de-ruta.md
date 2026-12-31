@@ -37,7 +37,7 @@
 
 **Hecho (25-12-2026):** búsqueda de fallos con diseños al azar (`tests/forge/fuzz.py`). Las últimas 2800, sin fallos; antes salieron cuatro, corregidos: radio de esquina negativo aceptado, `draft` que pasaba de la punta, `hollow` con paredes cruzadas y una pared esculpida fina que se doblaba al aligerar la malla.
 
-**Hecho (31-12-2026):** piezas largas (`strand`): once perfiles o un dibujo, por una curva suave, abierta o cerrada, con medidas que cambian; de una pieza a otra y alrededor de poleas.
+**Hecho (31-12-2026):** piezas largas (`strand`): once perfiles o un dibujo, por una curva suave, abierta o cerrada, con medidas que cambian; de una pieza a otra y alrededor de poleas. Se editan también con la mano, en el visor: `reroute.py` escribe el cambio en la línea del diseño, y una coordenada con fórmula la conserva (`largo/2 + 5 mm`).
 
 ## Lo siguiente, en orden
 | | Qué | Se da por bueno si |

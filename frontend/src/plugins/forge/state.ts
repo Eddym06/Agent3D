@@ -6,22 +6,24 @@ import { t } from "../../core/i18n";
 import { getScene } from "../../core/scene";
 import { type Store, useStore } from "../../core/store";
 import { decodeMesh, type PartMesh } from "../viewer/mesh";
+import type { Route, RouteChange } from "./route";
 
 export type Value = number | string;
 export type Values = Record<string, Value>;
 export interface Param { name: string; label: string; value: Value; unit: string; min?: number; max?: number; options?: Value[]; formula?: boolean }
-export interface Step { name: string; op: string; line: number; text: string }
+export interface Step { name: string; op: string; line: number; text: string; route?: object }
 export interface Check { line: number; rule: string; ok: boolean; value: string; why?: string }
 interface Facts { size: number[]; volume_mm3: number; params: Param[]; checks?: Check[]; skipped?: string[]; warnings: string[] }
-export interface Design extends Facts { part: string; name: string; source: string; in_sync: boolean; steps: Step[]; face_ids?: Record<string, string[]> }
-export interface Live extends Facts { mesh: PartMesh }
+export interface Design extends Facts { part: string; name: string; source: string; in_sync: boolean; steps: Step[]; face_ids?: Record<string, string[]>; /** Sus piezas largas, para editarlas en el visor. */ routes: Route[] }
+export interface Live extends Facts { mesh: PartMesh; routes?: Route[]; /** Lo que hay que darle a forge.edit para guardar este recorrido. */ change?: object }
 type Trouble = { message: string; hint?: string | null };
 
 export const useForge = create<{
   design: Design | null; /** De qué versión de la pieza es `design`. */ key: string;
-  /** Medidas que se están moviendo y aún no son del diseño. */ moving: Values;
+  /** Medidas que se están moviendo y aún no son del diseño. */ moving: Values; /** Cambio que se está probando en un recorrido. */ bending: RouteChange | null;
   live: Live | null; error: Trouble | null; saving: boolean; /** Paso iluminado. */ lit: string | null;
-}>(() => ({ design: null, key: "", moving: {}, live: null, error: null, saving: false, lit: null }));
+  /** Pieza larga que se edita, si hay varias, y su punto elegido. */ step: string | null; point: number | null;
+}>(() => ({ design: null, key: "", moving: {}, bending: null, live: null, error: null, saving: false, lit: null, step: null, point: null }));
 
 export const designed = (s: Store) => Object.keys(designsOf(s.document?.ext)).filter((id) => s.document!.parts[id]);
 /** La pieza elegida, si tiene diseño; sin nada elegido, la única que lo tenga. */
@@ -56,21 +58,25 @@ export const changed = (d: Design, moving: Values): Values => Object.fromEntries
 const unpack = (text: string) => decodeMesh(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer);
 const drop = (live: Live | null) => { live?.mesh.surface.dispose(); live?.mesh.edges.dispose(); };
 
-let turn = 0, busy: Promise<void> | null = null, wanted: Values | null = null, good: Values = {};
+type Ask = { params: Values } | { route: RouteChange };
+let turn = 0, busy: Promise<void> | null = null, wanted: Ask | null = null, good: Values = {}, goodRoute: object | null = null;
 /** Olvida lo que se estaba moviendo. */
 export function rest(error: Trouble | null = null) {
   turn++;
   wanted = null;
   good = {};
+  goodRoute = null;
   const { live } = useForge.getState();
-  useForge.setState({ moving: {}, live: null, error, saving: false });
+  useForge.setState({ moving: {}, bending: null, live: null, error, saving: false });
   drop(live);
 }
 
 export async function load(part: string, key: string) {
   let r: Design;
   try {
-    r = (await call<Design>("forge.read", { part, faces: true, whole: true }, { quiet: true })).result;
+    const read = (await call<Omit<Design, "routes">>("forge.read", { part, faces: true, whole: true }, { quiet: true })).result;
+    const long = read.in_sync && read.steps.some((s) => s.route);
+    r = { ...read, routes: long ? (await call<{ routes: Route[] }>("forge.routes", { part }, { quiet: true })).result.routes : [] };
   } catch (e) {
     if (!(e instanceof CommandError)) throw e;
     if (key === versionOf(useStore.getState(), part)) useForge.setState({ error: e.error });
@@ -83,14 +89,15 @@ export async function load(part: string, key: string) {
 /** Una petición a la vez, y siempre la última medida: arrastrar no hace cola. */
 async function pump() {
   while (wanted) {
-    const values = wanted, now = turn, d = useForge.getState().design;
+    const ask = wanted, now = turn, d = useForge.getState().design;
     wanted = null;
     if (!d) return;
     try {
-      const { result: r } = await call<Omit<Live, "mesh"> & { mesh: string }>("forge.glimpse", { part: d.part, params: values }, { quiet: true });
+      const { result: r } = await call<Omit<Live, "mesh"> & { mesh: string }>("forge.glimpse", { part: d.part, ...ask }, { quiet: true });
       if (now !== turn) return;
       const old = useForge.getState().live;
-      good = values;
+      if ("route" in ask) goodRoute = r.change ?? null;
+      else good = ask.params;
       useForge.setState({ live: { ...r, mesh: unpack(r.mesh) }, error: null });
       requestAnimationFrame(() => drop(old));
     } catch (e) {
@@ -104,7 +111,16 @@ export function move(name: string, value: Value) {
   if (!design?.in_sync || saving) return;
   const next = { ...moving, [name]: value };
   useForge.setState({ moving: next });
-  wanted = next;
+  wanted = { params: next };
+  busy ??= pump().finally(() => { busy = null; });
+}
+
+/** Prueba un cambio en un recorrido. Siempre entero, contado desde lo guardado. */
+export function reroute(route: RouteChange) {
+  const { design, saving } = useForge.getState();
+  if (!design?.in_sync || saving) return;
+  useForge.setState({ bending: route });
+  wanted = { route };
   busy ??= pump().finally(() => { busy = null; });
 }
 
@@ -117,8 +133,14 @@ const arrived = (part: string, was: unknown) => new Promise<void>((done) => {
 /** Al soltar. Si la última medida no se puede, se queda la última que sí. */
 export async function settle() {
   while (busy) await busy;
-  const { design, moving, error, saving } = useForge.getState();
-  if (!design || saving || !Object.keys(moving).length) return;
+  const { design, moving, bending, error, saving } = useForge.getState();
+  if (!design || saving) return;
+  if (bending) {
+    if (!goodRoute || !Object.keys(goodRoute).length) return rest(error);
+    await change(goodRoute, error && { message: error.message, hint: [error.hint, t("forge.keptRoute")].filter(Boolean).join(" ") });
+    return;
+  }
+  if (!Object.keys(moving).length) return;
   const params = changed(design, error ? good : moving);
   if (!Object.keys(params).length) return rest(error);
   useForge.setState({ saving: true });

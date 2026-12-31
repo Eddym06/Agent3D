@@ -50,7 +50,7 @@ Lo grave ya está arreglado. Falta, por orden de utilidad:
 
 ## 4. ForgeDown
 Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
-- [ ] Piezas largas (`strand`), en el visor: ver el recorrido, mover sus puntos y cambiar perfil y medidas. El boceto espera el visto bueno del dueño. *En marcha.*
+- [ ] Piezas largas (`strand`), en el visor: probar en un navegador de verdad arrastrar, añadir, quitar y enganchar puntos. Hecho y con pruebas, sin ver.
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Tornillo sinfín y cónicos en espiral. Los helicoidales, en espiga y cónicos rectos están hechos.
 - [ ] SVG y DXF grandes sin pegarlos en el texto del diseño. *DeepSeek.*

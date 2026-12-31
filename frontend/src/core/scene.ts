@@ -33,7 +33,8 @@ export interface SceneApi {
   project(point: Vec3): { x: number; y: number; visible: boolean };
   /** Centro visible de una pieza o cara, en el mundo. */
   anchor(part: string, face?: string | null): Vec3 | null;
-  pick(clientX: number, clientY: number): PickHit | null;
+  /** `skip`: una pieza que no cuenta, para ver lo que hay detrás de ella. */
+  pick(clientX: number, clientY: number, skip?: string): PickHit | null;
   capture(opts: CaptureOptions): Promise<Blob>;
   /** Lo que ocupa todo lo visible, mm. */
   worldBox(): Box3;

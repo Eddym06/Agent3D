@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Literal
 from weakref import WeakKeyDictionary
 
+import numpy as np
 from pydantic import Field
 
 from ...core.bus import Context, Params, command
@@ -23,7 +24,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from ..motion.kinematics import matrix_pose
-from . import advice, assemblies, builders, engine, follow, margins, syntax
+from . import advice, assemblies, builders, engine, follow, margins, reroute, syntax
 from .clay import meshbody
 from .evaluate import Wrong, close
 from .helping import overview, topic
@@ -123,9 +124,9 @@ def _shop(ctx: Context, table: dict[str, str], used: dict[str, str], name: str) 
 
 
 def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any] | None = None, quick: bool = False, bought: dict[str, str] | None = None,
-          used: dict[str, str] | None = None, travels: bool = True, shifted: follow.Shifts | None = None) -> engine.Result | engine.AssemblyResult:
+          used: dict[str, str] | None = None, travels: bool = True, shifted: follow.Shifts | None = None, overlaps: bool = True) -> engine.Result | engine.AssemblyResult:
     table, seen = bought or {}, used if used is not None else {}
-    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name), travels=travels, shifted=shifted)
+    out = engine.make(source, params, _original(ctx, original), lambda m: ctx.doc.materials[_material(ctx.doc, m)].density, quick=quick, bought=lambda name: _shop(ctx, table, seen, name), travels=travels, shifted=shifted, overlaps=overlaps)
     for said in (out.settings, *(x.settings for x in getattr(out, "pieces", []))):
         if (how := said.get("supply")) and how not in SUPPLY:
             raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
@@ -420,6 +421,15 @@ class Change(Params):
     piece: str | None = Field(None, description="Busca solo dentro de esa `piece`")
 
 
+def _edited(source: str, edits: list[Change]) -> str:
+    for i, c in enumerate(edits, 1):
+        a, z = _block(source, c.piece)[1:] if c.piece else (0, len(source))
+        if (n := source.count(c.old, a, z)) != 1:
+            raise A3DError("edit_not_found" if n == 0 else "edit_ambiguous", f"El cambio {i} {'no encuentra' if n == 0 else f'encuentra {n} veces'} «{c.old[:80]}».", status=422, hint="Copia el trozo exacto de forge.read, con más texto alrededor si se repite. No se ha cambiado nada.")
+        source = source[:a] + source[a:z].replace(c.old, c.new) + source[z:]
+    return source
+
+
 class EditParams(PartParams):
     params: dict[str, float | str] | None = Field(None, description='Medidas nuevas en su unidad: {"ancho": 50}')
     edits: list[Change] | None = Field(None, max_length=60, description="Cambios en el texto")
@@ -454,11 +464,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
                 raise A3DError("face_missing", f"En la forma nueva no se reconoce {', '.join(lost)}.", status=422, hint="Cambia esas caras en el texto por otras de la pieza nueva y repite.")
             source = re.sub(r"\bf_[0-9a-z]+", lambda m: str(table[m.group()]), source)
             original = part.geometry
-    for i, c in enumerate(p.edits or [], 1):
-        a, z = _block(source, c.piece)[1:] if c.piece else (0, len(source))
-        if (n := source.count(c.old, a, z)) != 1:
-            raise A3DError("edit_not_found" if n == 0 else "edit_ambiguous", f"El cambio {i} {'no encuentra' if n == 0 else f'encuentra {n} veces'} «{c.old[:80]}».", status=422, hint="Copia el trozo exacto de forge.read, con más texto alrededor si se repite. No se ha cambiado nada.")
-        source = source[:a] + source[a:z].replace(c.old, c.new) + source[z:]
+    source = _edited(source, p.edits or [])
     if p.params:
         source = with_params(source, p.params)
     used: dict[str, str] = {}
@@ -501,25 +507,60 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
     return out
 
 
+def _routes(ctx: Context, part: Part, mine: dict[str, Any], r: engine.Result | engine.AssemblyResult, source: str) -> list[dict[str, Any]]:
+    one = r if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"])
+    return reroute.told(source, mine.get("piece"), one.strands, one.steps, assemblies.members(designs(ctx.doc), mine["set"]) if mine.get("set") else {})
+
+
+@command("forge.routes", "Ver el recorrido de una pieza larga", agent=False, blocking=True, targets=lambda p: [p.part])
+def routes(ctx: Context, p: PartParams) -> dict[str, Any]:
+    """Por dónde pasa cada pieza larga de un diseño (strand), con su perfil y sus medidas, para moverla en el visor. La IA lo lee en el texto, con forge.read."""
+    part, mine = _mine(ctx, p.part)
+    return {"routes": _routes(ctx, part, mine, _read_set(ctx, mine)[0], mine["source"])}
+
+
+def _rerouted(ctx: Context, mine: dict[str, Any], change: reroute.RouteChange) -> dict[str, Any]:
+    """El cambio de un recorrido, escrito como lo pide forge.edit."""
+    r = _read_set(ctx, mine)[0]
+    one = r if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"])
+
+    def attach(pid: str, face: str) -> str:
+        other = designs(ctx.doc).get(pid)
+        if other is None or not mine.get("set") or other.get("set") != mine["set"] or other["piece"] == mine["piece"]:
+            raise A3DError("route_alone", "Para engancharla, la otra pieza tiene que estar en el mismo conjunto.", status=422, hint="Pídele a la IA que las junte en un conjunto.")
+        ids = [f.id for f in ctx.geometry.meta(other["geometry"]).faces]
+        assert isinstance(r, engine.AssemblyResult)
+        if face not in ids:
+            raise A3DError("face_missing", "Esa cara ya no está.", status=409)
+        return reroute.label_of(assemblies.piece_of(r, other["piece"]).body, ids.index(face), other["piece"])
+
+    return reroute.rewrite(mine["source"], mine.get("piece"), one.strands, change, getattr(one, "matrix", np.eye(4)), attach)
+
+
 class GlimpseParams(PartParams):
-    params: dict[str, float | str] = Field(description="Medidas que se prueban, en su unidad")
+    params: dict[str, float | str] = Field({}, description="Medidas que se prueban, en su unidad")
+    route: reroute.RouteChange | None = Field(None, description="Cambio que se prueba en el recorrido de una pieza larga")
 
 
 @command("forge.glimpse", "Ver una medida mientras se mueve", agent=False, blocking=True, targets=lambda p: [p.part])
 def glimpse(ctx: Context, p: GlimpseParams) -> dict[str, Any]:
     """Cómo quedaría la pieza con otras medidas, con su malla (A3DM en base64) para dibujarla ya. No cambia nada ni guarda la forma.
-    La IA tiene lo mismo, en cifras, con forge.edit y preview."""
+    Con `route`, da también en `change` lo que hay que pasarle a forge.edit para guardarlo. La IA tiene lo mismo, en cifras, con forge.edit y preview."""
     part, mine = _mine(ctx, p.part)
     if _drifted(ctx, mine) if mine.get("set") else part.geometry != mine["geometry"]:
         raise A3DError("design_drifted", f"«{part.name}» cambió por otro lado después de su último diseño.", status=409, hint="Pide a la IA que lo ponga al día.")
-    r = _make(ctx, with_params(mine["source"], p.params), mine.get("original"), quick=True, bought=_bought(ctx, mine), shifted=follow.unpack(sets(ctx.doc).get(mine.get("set", ""), {})))
+    change = _rerouted(ctx, mine, p.route) if p.route else {}
+    source = with_params(_edited(change.get("source") or mine["source"], [Change(**x) for x in change.get("edits", [])]), {**change.get("params", {}), **p.params})
+    r = _make(ctx, source, mine.get("original"), quick=True, bought=_bought(ctx, mine), shifted=follow.unpack(sets(ctx.doc).get(mine.get("set", ""), {})),
+              overlaps=p.route is None)  # Al arrastrar un punto, si se cortan se mira al soltarlo: tarda más que la propia pieza
     body = r.body if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"]).body
     if body.mesh:
         mesh = meshbody.mesh_data(body)[0]
         size = [round(float(v), 2) for v in (mesh.positions.max(axis=0) - mesh.positions.min(axis=0))]
     else:
         mesh, size = ctx.geometry.glimpse(body.shape)
-    return {"mesh": base64.b64encode(mesh.encode()).decode(), "size": size, "volume_mm3": round(body.volume, 2), "params": r.params, "checks": assemblies.rules(r), "skipped": r.skipped, "warnings": r.notes}
+    return {"mesh": base64.b64encode(mesh.encode()).decode(), "size": size, "volume_mm3": round(body.volume, 2), "params": r.params, "checks": assemblies.rules(r), "skipped": r.skipped, "warnings": r.notes,
+            **({"change": change, "routes": _routes(ctx, part, mine, r, source)} if p.route else {})}
 
 
 class TryParams(Params):

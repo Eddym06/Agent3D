@@ -829,6 +829,8 @@ class Rail:
     closed: bool
     runs: tuple[tuple[int, int, Any], ...]  # cada tramo: de qué parada a cuál y, si es exacto, su recta o su arco
     core: Rail | None = None  # lo mismo sin los extremos redondeados o en punta
+    marks: tuple[np.ndarray, ...] = ()  # los sitios escritos en `through`, uno a uno
+    frame: np.ndarray | None = None  # de los ejes en que está escrito a los de la pieza
 
     FACES = frozenset(SIDES)
 
@@ -840,7 +842,8 @@ class Rail:
         r, t = m[:3, :3], m[:3, 3]
         go = lambda p: p @ r.T + t  # noqa: E731
         spans = tuple((i, j, Line(go(q.a), go(q.b)) if isinstance(q, Line) else Arc(go(q.center), q.out @ r.T, q.axis @ r.T, q.angle) if isinstance(q, Arc) else None) for i, j, q in self.runs)
-        return Rail(self.s, go(self.at), self.way @ r.T, self.x @ r.T, self.y @ r.T, self.far, self.closed, spans, None if self.core is None else self.core.moved(m))
+        return Rail(self.s, go(self.at), self.way @ r.T, self.x @ r.T, self.y @ r.T, self.far, self.closed, spans, None if self.core is None else self.core.moved(m),
+                    tuple(go(p) for p in self.marks), None if self.frame is None else m @ self.frame)
 
     def off(self, face: str | None, back: bool = False) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """De una cara: hacia dónde mira en cada parada, el eje que la cruza de lado a lado y a qué distancia del recorrido está."""

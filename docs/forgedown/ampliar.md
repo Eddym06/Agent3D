@@ -16,6 +16,8 @@ Todo en `backend/agent3d/plugins/forge/`.
 | `evaluate.py` | Fórmulas y funciones (`row`, `min`…) | Para una función nueva |
 | `body.py` | Sigue el nombre de cada cara | Con mucho cuidado |
 | `engine.py` | Recorre los pasos, coloca, guarda resultados | Pocas veces |
+| `routes.py`, `strands.py` | Recorridos y sólidos de las piezas largas (`strand`) | Pocas veces |
+| `reroute.py` | Lo que se arrastra en el visor, escrito de vuelta en la línea de un `strand` | Al dar a `strand` un campo que se edite a mano |
 | `syntax.py` | Texto a árbol. No sabe qué operaciones existen | Solo si cambia la gramática |
 | `helping.py`, `__init__.py` | Ayuda y comandos | Pocas veces |
 
