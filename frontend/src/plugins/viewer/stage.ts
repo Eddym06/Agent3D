@@ -3,6 +3,7 @@ import {
   Box3, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Euler, Group, LineBasicMaterial, LineLoop, LineSegments, type Material, Matrix4, Mesh,
   MeshBasicMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, Plane, Quaternion, Ray, Scene, Sphere, Spherical, SRGBColorSpace, type Texture, type ToneMapping, Vector2, Vector3, WebGLRenderer, PerspectiveCamera} from "three";
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
+import { lookOf } from "../../core/finish";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
 import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { Doc } from "../../core/store";
@@ -488,14 +489,17 @@ export class Stage implements SceneApi {
     if (visible !== node.group.visible) this.touch();
     node.group.visible = visible;
     const m = node.material;
-    if (m.transparent !== ghost) { m.transparent = ghost; m.needsUpdate = true; this.clip(node); this.touch(); }
-    m.opacity = ghost ? 0.12 : 1;
-    m.depthWrite = !ghost;
-    node.surface.castShadow = !ghost;
+    // El velo de una pieza apartada manda sobre su acabado
+    const own = lookOf(part, mat, 0.8), clear = ghost || own.opacity < 1;
+    if (m.transparent !== clear) { m.transparent = clear; m.needsUpdate = true; this.touch(); }
+    if (m.userData.ghost !== ghost) { m.userData.ghost = ghost; this.clip(node); this.touch(); }
+    m.opacity = ghost ? 0.12 : own.opacity;
+    m.depthWrite = !clear;
+    node.surface.castShadow = !clear;
     if (ghost) node.surface.layers.disable(CASTER_LAYER); else node.surface.layers.enable(CASTER_LAYER);
-    m.color.set(part.color ?? mat?.color ?? "#9aa3ab");
-    m.roughness = mat?.roughness ?? 0.5;
-    m.metalness = (mat?.metalness ?? 0) * 0.8;
+    m.color.set(own.color);
+    m.roughness = own.roughness;
+    m.metalness = own.metalness;
     const selected = this.selection.parts.includes(id);
     m.emissive.copy(this.accent);
     m.emissiveIntensity = selected ? (this.dark ? 0.1 : 0.2) : 0;

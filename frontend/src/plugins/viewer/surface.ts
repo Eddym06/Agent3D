@@ -103,6 +103,7 @@ float a3dZ = gl_FragCoord.z, a3dSlope = max(abs(dFdx(a3dZ)), abs(dFdy(a3dZ)));
 gl_FragDepth = gl_FrontFacing ? a3dZ + a3dSlope * 0.75 + 1e-6 : clamp(a3dClip.z / a3dClip.w * 0.5 + 0.5, 0.0, 1.0);
 if (!gl_FrontFacing) {
   outgoingLight = ${hatched} + totalEmissiveRadiance;
+  diffuseColor.a = 1.0; // El corte se ve macizo también en una pieza translúcida
 }
 #include <opaque_fragment>`);
     }

@@ -58,9 +58,28 @@ CATALOG: dict[str, Material] = {
         _m("pom", "POM (acetal)", 1410, "#f0efe9", 0.45, 0, 0.2, 2800, 0.37, 65, 70, _T),
         _m("rubber", "Caucho NBR 70", 1200, "#1f2123", 0.85, 0, 0.9, 6, 0.49, None, 15,
            _T + "; elástico no lineal"),
+        _m("silicone", "Silicona 50 Shore A", 1130, "#d9dcd8", 0.6, 0, 0.5, 2.5, 0.49, None, 9.4,
+           "Densidad y rotura: Wacker ELASTOSIL LR 3043/50 (ISO 37). Módulo calculado de su dureza con la relación de Gent (1958), no medido; "
+           "Poisson entre 0,47 y 0,49 (AZoM). Fricción sin dato fiable: valor neutro. Elástico no lineal"),
+        _m("glass", "Vidrio plano sodocálcico", 2500, "#cfe3e0", 0.08, 0, 0.5, 70000, 0.20, None, 45,
+           "AGC Planibel (EN 572): la resistencia es la característica a flexión del vidrio recocido, sin templar; una raya o una carga mantenida la bajan mucho. "
+           "Fricción sin dato fiable: valor neutro. Frágil"),
+        _m("acrylic", "Acrílico (PMMA)", 1190, "#dfe9ee", 0.1, 0, 0.45, 3300, 0.37, None, 72,
+           "PLEXIGLAS XT, ISO 527; en plancha colada llega a 80 MPa. Fricción de acero sobre acrílico. Frágil, sin límite elástico definido"),
         _m("plywood", "Contrachapado de abedul", 680, "#c9a877", 0.8, 0, 0.4, 9000, 0.3, None, 40,
            _T + "; anisótropo, aquí se trata como isótropo"),
     ]
+}
+
+
+# Para qué sirve cada uno, por grupos. Lo lee la IA en la ayuda de ForgeDown: pocas palabras. Vacío = basta con el grupo.
+USES: dict[str, dict[str, str]] = {
+    "goma": {"rubber": "juntas y correas", "silicone": "sellos, ventosas y piel", "tpu": "flexible impreso"},
+    "transparente": {"acrylic": "lentes y tapas", "glass": "", "pc": "visores fuertes"},
+    "metal": {"steel": "ejes y tornillos", "steel_hard": "piñones", "stainless": "agua", "aluminum": "ligero", "brass": "casquillos", "cast_iron": "bancadas"},
+    "plástico impreso": {"pla": "", "petg": "", "abs": "", "asa": "sol", "pctg": "", "pc_abs": "", "pp": "bisagras", "nylon": "roce", "pei": "calor"},
+    "plástico macizo y madera": {"pom": "engranajes", "plywood": "tableros"},
+    "con fibra, rígidos": {k: "" for k in ("pla_cf", "petg_cf", "abs_cf", "pa6_cf", "pa6_gf", "pa12_cf", "paht_cf", "pet_cf", "ppa_cf", "pps_cf")},
 }
 
 
@@ -76,7 +95,8 @@ _WORDS = (("pa6_gf", r"\bpa ?6\b" + _GF), ("pa12_cf", r"\bpa ?(612|12)\b" + _FIL
           ("asa", r"\basa\b"), ("pctg", r"\bpctg\b"), ("pei", r"\bpei\b|ultem"), ("pp", r"\bpp\b|polipropilen|polypropylen"), ("pc", r"\bpc\b|policarbonat|polycarbonat"),
           ("stainless", r"stainless|inoxidable|\binox|aisi 3\d\d|\b1\.4\d{3}"), ("cast_iron", r"cast iron|(gray|grey|ductile|malleable) .*iron|fundici|hierro (gris|colado)"),
           ("aluminum", r"alum|\b[1-7]\d{3}[- ]?(t\d|o\b|h\d)"), ("brass", r"brass|lat[oó]n|bronze|bronce"), ("steel", r"steel|acero"), ("petg", r"\bpetg?\b"), ("pla", r"\bpla\b"), ("abs", r"\babs\b"),
-          ("nylon", r"nylon|nail[oó]n|\bpa ?(6|11|12|66)?\b|poliamid"), ("tpu", r"\btp[ue]\b"), ("pom", r"\bpom\b|acetal|delrin"), ("rubber", r"rubber|caucho|goma|neopren|silicon|nbr|epdm"),
+          ("nylon", r"nylon|nail[oó]n|\bpa ?(6|11|12|66)?\b|poliamid"), ("tpu", r"\btp[ue]\b"), ("pom", r"\bpom\b|acetal|delrin"), ("silicone", r"silicon[ae]\b|\bvmq\b|\blsr\b"), ("rubber", r"rubber|caucho|goma|neopren|nbr|epdm"),
+          ("acrylic", r"acr[iíy]lic|\bpmma\b|metacrilato|plexiglas|perspex"), ("glass", r"^(?!.*(fib|fill|refor|carga)).*(\bglass\b|vidrio)"),
           ("plywood", r"plywood|contrachapado"))
 
 
@@ -110,7 +130,7 @@ ACROSS: dict[str, tuple[float, str]] = {
     "ppa_cf": (57, "https://www.additive-x.com/shop/mpattachments/file/viewonline/id/916"), "pps_cf": (24, "https://www.additive-x.com/shop/mpattachments/file/viewonline/id/918"),
 }
 # Se estiran mucho y no siguen una recta: necesitan el modelo hiperelástico.
-ELASTOMERS = ("tpu", "rubber")
+ELASTOMERS = ("tpu", "rubber", "silicone")
 
 # Propiedades térmicas por familia: conductividad (W/m·K), dilatación (1/K), calor específico (J/kg·K)
 # y temperatura a la que se ablanda (°C). Valores nominales típicos a 20 °C, no de un lote concreto.
@@ -162,6 +182,12 @@ THERMAL: dict[str, dict[str, float | str]] = {
             "source": "POM (acetal) de fabricante: k≈0,31 W/m·K, α≈110·10⁻⁶ 1/K, cp≈1460 J/kg·K; HDT≈110 °C."},
     "rubber": {"conductivity": 0.20, "expansion": 180e-6, "specific_heat": 1400.0, "softening": 100.0,
                "source": "Caucho NBR 70 típico: k≈0,20 W/m·K, α≈180·10⁻⁶ 1/K, cp≈1400 J/kg·K; se degrada hacia 100 °C."},
+    "silicone": {"conductivity": 0.20, "expansion": 275e-6, "specific_heat": 1175.0, "softening": 180.0,
+                 "source": "Silicona: k 0,15-0,25 W/m·K y uso continuo hasta 180 °C (Wacker, «Solid and liquid silicone rubber»); α 250-300·10⁻⁶ 1/K y cp 1050-1300 J/kg·K (AZoM), de los que se toma el centro. No se ablanda: a partir de ahí envejece."},
+    "glass": {"conductivity": 0.94, "expansion": 9e-6, "specific_heat": 720.0, "softening": 511.0,
+              "source": "Vidrio sodocálcico: α 9·10⁻⁶ 1/K y cp 720 J/kg·K (AGC Planibel); k 0,937 W/m·K y punto de deformación 511 °C (Pilkington ATS-129). Se ablanda hacia 715-725 °C, pero recocido se rompe mucho antes si una zona se calienta más que otra."},
+    "acrylic": {"conductivity": 0.19, "expansion": 70e-6, "specific_heat": 1470.0, "softening": 103.0,
+                "source": "PLEXIGLAS XT: k 0,19 W/m·K, α 70·10⁻⁶ 1/K, cp 1470 J/kg·K y Vicat B50 103 °C. Para uso continuo, su fabricante da 70 °C."},
     "plywood": {"conductivity": 0.13, "expansion": 12e-6, "specific_heat": 1600.0, "softening": 100.0,
                 "source": "Contrachapado de abedul: k≈0,13 W/m·K de media (anisótropo), α≈12·10⁻⁶ 1/K efectivo, cp≈1600 J/kg·K; la resina se ablanda hacia 100 °C."},
 }

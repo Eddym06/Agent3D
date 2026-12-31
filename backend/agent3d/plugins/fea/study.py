@@ -241,7 +241,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     material = p.material or part.material
     _joined(ctx, part.id, p.joined, p.model)
     study = Study(id=new_id("st"), name=p.name or _name(part.name, [s.name for s in every.values()]), part=part.id, material=p.material,
-                  model=p.model or ("hyperelastic" if family(material) in ELASTOMERS else "linear"),
+                  model=p.model or ("hyperelastic" if family(material) in ELASTOMERS and not p.joined else "linear"),
                   gravity=_down(part) if p.gravity else None, joined=p.joined, friction=p.friction)
     every[study.id] = study
     save(ctx.doc, every)

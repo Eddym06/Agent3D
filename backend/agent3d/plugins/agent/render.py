@@ -14,10 +14,12 @@ import mujoco
 import numpy as np
 
 from ...core.errors import A3DError
+from ...core.finishes import look_of
 from ...core.geometry import GeometryStore, MeshData
-from ...core.models import Camera, Document, SectionPlane
+from ...core.models import Camera, Document, Finish, SectionPlane
 from ..assembly.collisions import _solid as closed
 from ..motion.kinematics import pose_matrix
+from . import mirror
 from ._draw import draw
 
 log = logging.getLogger("agent3d.render")
@@ -25,6 +27,21 @@ log = logging.getLogger("agent3d.render")
 # El contexto de OpenGL pertenece a un hilo, así que todo se dibuja en el mismo.
 _pool = ThreadPoolExecutor(1, thread_name_prefix="a3d-render")
 _broken = False
+
+
+# Este renderizador no tiene rugosidad ni reflejos: el acabado se imita con la fuerza y el tamaño del brillo.
+SHINE: dict[Finish, tuple[float, float]] = {"matte": (0, 0), "satin": (0.4, 0.25), "gloss": (1, 0.75), "mirror": (1, 1), "rubber": (0.3, 0.03), "translucent": (0.9, 0.8)}
+
+
+def _worn(spec: mujoco.MjSpec, finish: Finish, view: np.ndarray) -> str:
+    """El material del acabado, creado la primera vez que hace falta."""
+    name = f"acabado-{finish}"
+    if spec.material(name) is None:
+        spec.add_material(name=name, specular=SHINE[finish][0], shininess=SHINE[finish][1])
+        if finish == "mirror":
+            spec.material(name).emission = 0.45  # Casi todo lo que se ve en un espejo es reflejo, no sombra
+            mirror.paint(spec, name, view)
+    return name
 
 
 def _rgb(color: str) -> list[float]:
@@ -60,6 +77,14 @@ def _render(doc: Document, store: GeometryStore, cam: Camera, w: int, h: int, hi
     spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
                      rgb1=[0.93, 0.94, 0.95], rgb2=[0.93, 0.94, 0.95], width=64, height=64)
     eye, target = np.array(cam.position), np.array(cam.target)
+    back = eye - target
+    right = np.cross(np.array(cam.up, float), back)
+    if np.linalg.norm(right) < 1e-6 * max(float(np.linalg.norm(back)), 1e-6):
+        right = np.cross([0, 1, 0], back)
+    right /= np.linalg.norm(right)
+    true_up = np.cross(back, right)
+    true_up /= np.linalg.norm(true_up)
+    view = np.stack([right, true_up, np.cross(right, true_up)])
     # Unidades relativas a la distancia de la cámara: así el recorte sirve igual para un tornillo que para un coche.
     unit = 1 / max(float(np.linalg.norm(eye - target)), 1e-6)
     used = set()
@@ -70,22 +95,30 @@ def _render(doc: Document, store: GeometryStore, cam: Camera, w: int, h: int, hi
         left = _cut(store.mesh(part.geometry), pose_matrix(part.pose), section) if section and section.enabled else True
         if left is False:
             continue
+        shown = part.finish if part.id not in highlight and left is True else None  # En una pieza cortada importa el corte
+        name = f"{part.geometry}-{part.id}" if shown == "mirror" else part.geometry  # Lo que refleja depende de dónde está
         if left is not True:
             m = spec.add_mesh(name=f"corte-{part.id}")
             m.uservert, m.usernormal = ((left[0] - target) * unit).ravel().tolist(), left[1].ravel().tolist()
             m.userface = m.userfacenormal = np.arange(len(left[0]), dtype=np.int32).tolist()
             m.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
-        elif part.geometry not in used:
+        elif name not in used:
             mesh = store.mesh(part.geometry)
-            m = spec.add_mesh(name=part.geometry)
+            m = spec.add_mesh(name=name)
             m.uservert = (mesh.positions * unit).ravel().tolist()
             m.userface = mesh.triangles[:, [0, 1, 2]].astype(np.int32).ravel().tolist()
             m.usernormal = mesh.normals.ravel().tolist()
             m.userfacenormal = m.userface
             m.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
-            used.add(part.geometry)
+            if shown == "mirror":
+                at = pose_matrix(part.pose)
+                m.usertexcoord = mirror.coordinates(mesh.positions @ at[:3, :3].T + at[:3, 3], mesh.normals @ at[:3, :3].T, eye, view).ravel().tolist()
+                m.userfacetexcoord = m.userface
+            used.add(name)
         material = doc.materials.get(part.material or "")
-        rgb = [0.09, 0.34, 0.61] if part.id in highlight else _rgb(part.color or (material.color if material else "#9aa3ab"))
+        look = look_of(part, material)
+        rgb = [0.09, 0.34, 0.61] if part.id in highlight else _rgb(look.color)
+        worn = {"material": _worn(spec, shown, view)} if shown else {}
         x, y, z, q = *part.pose.quat[:3], part.pose.quat[3]
         if left is not True:  # Un tono por pieza: cortadas y del mismo color no se sabría dónde acaba cada una
             tone = tones[same.setdefault(tuple(rgb), 0) % len(tones)]
@@ -94,15 +127,8 @@ def _render(doc: Document, store: GeometryStore, cam: Camera, w: int, h: int, hi
             spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname=f"corte-{part.id}", rgba=[*rgb, 1], contype=0, conaffinity=0)
             continue
         body = spec.worldbody.add_body(pos=((np.array(part.pose.position) - target) * unit).tolist(), quat=[q, x, y, z])
-        body.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname=part.geometry, rgba=[*rgb, 1], contype=0, conaffinity=0)
-    back = (eye - target) * unit
-    up = np.array(cam.up, float)
-    right = np.cross(up, back)
-    if np.linalg.norm(right) < 1e-6:
-        right = np.cross([0, 1, 0], back)
-    right /= np.linalg.norm(right)
-    true_up = np.cross(back, right)
-    true_up /= np.linalg.norm(true_up)
+        body.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname=name, rgba=[*rgb, look.opacity if shown else 1], contype=0, conaffinity=0, **worn)
+    back = back * unit
     spec.worldbody.add_light(pos=(back + true_up * 1.2 + right * 0.8).tolist(), dir=(-back - true_up * 1.2 - right * 0.8).tolist(),
                              type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL, diffuse=[0.55] * 3, castshadow=False)
     spec.worldbody.add_camera(name="c", pos=back.tolist(), fovy=cam.fov, quat=_quat(right, true_up))

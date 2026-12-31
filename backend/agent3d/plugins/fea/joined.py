@@ -12,6 +12,7 @@ import numpy as np
 
 from ...core.bus import Context
 from ...core.errors import A3DError
+from ...core.materials import ELASTOMERS, family
 from ...core.project import new_id
 from ..print.check import rotation
 from . import contact, results, solver, tools
@@ -34,9 +35,13 @@ def solve(ctx: Context, study: Study, quality: str, title: str | None) -> dict[s
     doc, job, project, started = ctx.doc, ctx.job, ctx.app.project, time.monotonic()
     if missing := describe(doc, study)["missing"]:
         raise A3DError("study_incomplete", " ".join(missing), hint="Complétalo con fea.set_fixture, fea.set_load o parts.set_material.", details={"study": study.id})
-    gmsh, ccx = tools.require(ctx.app.home)
     ids = [study.part, *study.joined]
     parts = [ctx.part(x) for x in ids]
+    made = [doc.materials.get((study.material if k == 0 else None) or part.material or "") for k, part in enumerate(parts)]
+    if poor := [part.name for part, m in zip(parts, made, strict=True) if not m or not m.young or m.poisson is None]:
+        raise A3DError("material_incomplete", f"Falta el material, su módulo de Young o su Poisson en {', '.join(f'«{x}»' for x in poor)}.", status=422, hint="Elige un material del catálogo.")
+    soft = [part.name for part, m in zip(parts, made, strict=True) if m and family(m.id) in ELASTOMERS]
+    gmsh, ccx = tools.require(ctx.app.home)
     main = rotation(parts[0].pose.quat)
     work = Path(tempfile.mkdtemp(prefix="a3d-juntas-", dir=ctx.app.home / "cache"))
     bodies: list[contact.Body] = []
@@ -45,12 +50,10 @@ def solve(ctx: Context, study: Study, quality: str, title: str | None) -> dict[s
     geos, clipped = [doc.geometries[x.geometry] for x in parts], False
     try:
         plans = [msh.element_size(g, quality, LIMIT // len(ids)) for g in geos]
-        for k, (pid, part, geo) in enumerate(zip(ids, parts, geos, strict=True)):
+        for k, (pid, part, geo, m) in enumerate(zip(ids, parts, geos, made, strict=True)):
+            assert m is not None
             if geo.source == "mesh":
                 raise A3DError("brep_missing", f"«{part.name}» es una malla: varias piezas juntas solo se calculan con superficies exactas.", status=422, hint="Impórtala en STEP, o calcúlala sola.")
-            m = doc.materials.get((study.material if k == 0 else None) or part.material or "")
-            if not m or not m.young or m.poisson is None:
-                raise A3DError("material_incomplete", f"A «{part.name}» le falta el material o su módulo de Young.")
             job.progress(0.02 + 0.2 * k / len(ids), f"Mallando «{part.name}»")
             place = work / f"p{k}"
             place.mkdir()
@@ -95,6 +98,8 @@ def solve(ctx: Context, study: Study, quality: str, title: str | None) -> dict[s
     finally:
         shutil.rmtree(work, ignore_errors=True)
     report, warnings, lost = _report(study, bodies, found)
+    if soft:
+        warnings.append(f"{', '.join(f'«{x}»' for x in soft)}: material muy elástico calculado como si fuera lineal, porque varias piezas juntas solo se calculan así. Vale para apretones pequeños; si se estira mucho, calcúlala sola.")
     applied = sum((b.forces.sum(0) for b in bodies), np.zeros(3))
     reactions, back = [], np.zeros(3)
     for k, (b, setup) in enumerate(zip(bodies, setups, strict=True)):

@@ -34,6 +34,13 @@ def test_nombre_material_y_color(prensa, run):
     assert fails(prensa, "parts.set_material", parts=["p_rod"], material="queso") == "material_not_found"
     assert fails(prensa, "parts.set_color", parts=["p_rod"], color="rojo") == "params_invalid"
     run("parts.set_color", parts=["p_rod"], color=None)
+    run("parts.set_finish", parts=["p_rod"], finish="mirror")
+    rod = prensa.project.document.parts["p_rod"]
+    assert (rod.finish, rod.material, rod.color) == ("mirror", "brass", None)
+    assert fails(prensa, "parts.set_finish", parts=["p_rod"], finish="espejo") == "params_invalid"
+    assert fails(prensa, "parts.set_finish", parts=["p_no"], finish="gloss") == "part_not_found"
+    run("project.undo")
+    assert prensa.project.document.parts["p_rod"].finish is None
 
 
 def test_medir(prensa, run):

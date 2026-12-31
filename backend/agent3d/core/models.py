@@ -115,6 +115,9 @@ class Purchase(Model):
         return u or None
 
 
+Finish = Literal["matte", "satin", "gloss", "mirror", "rubber", "translucent"]
+
+
 class Part(Model):
     id: str
     name: str
@@ -125,6 +128,7 @@ class Part(Model):
     material: str | None = None
     density: float | None = Field(None, gt=0, description="Sustituye a la del material")
     color: str | None = Field(None, description="Sustituye al color del material, #rrggbb")
+    finish: Finish | None = Field(None, description="Acabado: mate, satinado, brillante, espejo, goma o translúcido. Solo cambia el aspecto; null = el del material")
     visible: bool = True
     locked: bool = False
     supply: Literal["buy", "print", "cut", "make"] | None = Field(None, description="Comprar, imprimir, cortar u otro proceso; null = sin decidir")

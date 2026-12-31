@@ -11,8 +11,9 @@ const es: Messages = {
   "versions.comparing": "Comparando…", "versions.same": "Sin diferencias", "versions.sameHint": "Lo que ves ahora es igual a esa versión.", "versions.onlyData": "Nada cambia a la vista",
   "versions.before": "Antes", "versions.today": "Ahora", "versions.both": "Antes y ahora", "versions.blend": "De antes a ahora",
   "versions.added": "Pieza nueva", "versions.removed": "Ya no está", "versions.n.added": "{n} nuevas", "versions.n.added.one": "{n} nueva", "versions.n.removed": "{n} quitadas", "versions.n.removed.one": "{n} quitada", "versions.n.changed": "{n} cambiadas", "versions.n.changed.one": "{n} cambiada",
-  "versions.what.shape": "Forma", "versions.what.moved": "Se movió", "versions.what.name": "Nombre", "versions.what.material": "Material", "versions.what.density": "Densidad", "versions.what.color": "Color", "versions.what.visible": "Visible", "versions.what.supply": "Cómo se consigue", "versions.what.purchase": "Datos de compra",
+  "versions.what.shape": "Forma", "versions.what.moved": "Se movió", "versions.what.name": "Nombre", "versions.what.material": "Material", "versions.what.density": "Densidad", "versions.what.color": "Color", "versions.what.finish": "Acabado", "versions.what.visible": "Visible", "versions.what.supply": "Cómo se consigue", "versions.what.purchase": "Datos de compra",
   "versions.volume": "{d} % de volumen", "versions.sameVolume": "mismo volumen", "versions.nothing": "ninguno", "versions.yes": "sí", "versions.no": "no",
+  "versions.finish.matte": "mate", "versions.finish.satin": "satinado", "versions.finish.gloss": "brillante", "versions.finish.mirror": "espejo", "versions.finish.rubber": "goma", "versions.finish.translucent": "translúcido",
   "versions.joints": "Juntas", "versions.steps": "Pasos", "versions.materials": "Materiales", "versions.notes": "Notas", "versions.cables": "Cables", "versions.mass": "Masa",
 };
 const en: Messages = {
@@ -26,8 +27,9 @@ const en: Messages = {
   "versions.comparing": "Comparing…", "versions.same": "No differences", "versions.sameHint": "What you see now matches that version.", "versions.onlyData": "Nothing changes on screen",
   "versions.before": "Before", "versions.today": "Now", "versions.both": "Before and now", "versions.blend": "From before to now",
   "versions.added": "New part", "versions.removed": "No longer there", "versions.n.added": "{n} new", "versions.n.removed": "{n} removed", "versions.n.changed": "{n} changed",
-  "versions.what.shape": "Shape", "versions.what.moved": "Moved", "versions.what.name": "Name", "versions.what.material": "Material", "versions.what.density": "Density", "versions.what.color": "Color", "versions.what.visible": "Visible", "versions.what.supply": "How it's sourced", "versions.what.purchase": "Purchase details",
+  "versions.what.shape": "Shape", "versions.what.moved": "Moved", "versions.what.name": "Name", "versions.what.material": "Material", "versions.what.density": "Density", "versions.what.color": "Color", "versions.what.finish": "Finish", "versions.what.visible": "Visible", "versions.what.supply": "How it's sourced", "versions.what.purchase": "Purchase details",
   "versions.volume": "{d}% volume", "versions.sameVolume": "same volume", "versions.nothing": "none", "versions.yes": "yes", "versions.no": "no",
+  "versions.finish.matte": "matte", "versions.finish.satin": "satin", "versions.finish.gloss": "glossy", "versions.finish.mirror": "mirror", "versions.finish.rubber": "rubber", "versions.finish.translucent": "translucent",
   "versions.joints": "Joints", "versions.steps": "Steps", "versions.materials": "Materials", "versions.notes": "Notes", "versions.cables": "Cables", "versions.mass": "Mass",
 };
 export const messages = { es, en };

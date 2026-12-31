@@ -1,6 +1,6 @@
 # Estado
 
-Actualizado el 30-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
+Actualizado el 31-12-2026. Lo que falta, por orden, está en [pendiente.md](pendiente.md); el porqué de cada cosa, en [decisions.md](decisions.md). La historia de cómo se hizo está en git.
 
 Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc. **Nada se ha impreso, cortado ni montado todavía:** las cifras vienen de cuentas exactas, de otros programas o de medidas publicadas por otros.
 
@@ -8,6 +8,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 
 ### Diseñar y armar
 - **ForgeDown**, el lenguaje de diseño propio: piezas y conjuntos en texto, con caras con nombre, engranajes, chapa, esculpido, tornillería y reglas que se comprueban solas ([forgedown](forgedown/README.md)).
+- **Materiales y acabados:** la ayuda que la IA lee en cada diseño enseña todos los materiales agrupados por su uso, sacados del catálogo. Hay silicona, vidrio y acrílico, cada dato con su fuente. Cada pieza puede llevar un acabado (`finish`: mate, satinado, brillante, espejo, goma o translúcido) que solo cambia cómo se ve, también en las capturas y en el modelo para el celular. Si un conjunto de cuatro piezas o más es todo de un material y el diseño no explica por qué, avisa. *El visor de la web usa el mismo acabado, pero todavía no se ha mirado en un navegador.*
 - **Esculpido:** los retoques se pueden poner sobre la piel («delante, al 70 % del largo») y siguen a la forma si cambia; las piezas esculpidas se vacían con la pared pedida, y las aristas vivas y los cantos salen limpios. Ejemplo: `examples/forgedown/empunadura.forge`.
 - **Engranajes** rectos, helicoidales, en espiga, cónicos, coronas y cremalleras. Colocados con `mesh`, se comprobó que giran un diente entero sin cortarse y que a 0,4 mm menos sí se cortan.
 - **Tolerancias de todo el mecanismo** (`fits.stack`): cuántos conjuntos de cada cien montarían con los errores de fabricación, qué ajuste es el justo y qué medida manda. Solo ejes en agujeros, y con errores de partida que hay que cambiar por los de cada máquina.

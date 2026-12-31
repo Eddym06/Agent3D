@@ -1,6 +1,7 @@
 /** Cómo se ve un retoque en la escena: lo nuevo marcado, lo que desaparece como un velo rojo, y la forma de antes a un toque. */
 import { useEffect } from "react";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from "three";
+import { lookOf } from "../../core/finish";
 import { type SceneApi, withScene } from "../../core/scene";
 import { type Store, useStore } from "../../core/store";
 import { themedHex, useSettledTheme } from "../motion/theme";
@@ -57,7 +58,7 @@ function mount(scene: SceneApi, x: Show) {
     if (!alive) return;
     if (shape) {
       const mat = part.material ? s.document!.materials[part.material] : undefined;
-      const material = new MeshStandardMaterial({ color: part.color ?? mat?.color ?? "#9aa3ab", roughness: mat?.roughness ?? 0.5, metalness: (mat?.metalness ?? 0) * 0.8 });
+      const look = lookOf(part, mat, 0.8), material = new MeshStandardMaterial({ ...look, transparent: look.opacity < 1, depthWrite: look.opacity === 1 });
       const lines = new LineBasicMaterial({ color: themedHex("--text"), transparent: true, opacity: 0.45 });
       trash.push(material, lines);
       scene.setPartOverlay(x.part, { geometry: shape.surface, material });

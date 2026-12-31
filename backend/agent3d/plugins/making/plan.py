@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from ...core.materials import PRINTED, family
+from ...core.materials import ELASTOMERS, PRINTED, family
 from ...core.models import Document, Part, Vec3
 from ...core.project import Project
 from ...core.words import mm
@@ -60,7 +60,7 @@ def options(r: Reading, part: Part, closed: bool) -> list[dict[str, Any]]:
     return [
         {"process": "print", "fits": closed, "why": "La malla está abierta: hay que repararla antes." if not closed else
          "Su material se imprime bien." if plastic else "Sirve para un prototipo de plástico; será mucho menos resistente que en metal." if metal else "Cualquier forma cerrada se puede imprimir."},
-        {"process": "mill", "fits": family(part.material) not in ("tpu", "rubber"), "why": f"Se hace en {len(r.ways)} posiciones." if family(part.material) not in ("tpu", "rubber") else "Es demasiado blando para fresarlo."},
+        {"process": "mill", "fits": family(part.material) not in ELASTOMERS, "why": f"Se hace en {len(r.ways)} posiciones." if family(part.material) not in ELASTOMERS else "Es demasiado blando para fresarlo."},
         {"process": "turn", "fits": r.round_share >= 0.7, "why": "Su exterior es redondo alrededor de un eje." if r.round_share >= 0.7 else "Su exterior no es redondo."},
         {"process": "laser", "fits": r.sheet is not None, "why": f"Es una plancha de {mm(r.sheet)} mm de grosor constante." if r.sheet else "No tiene el mismo grosor en toda la pieza."},
         {"process": "saw", "fits": r.bar is not None or r.sheet is not None, "why": f"Es una barra o perfil de {mm(r.bar)} mm de largo." if r.bar else

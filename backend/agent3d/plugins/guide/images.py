@@ -46,7 +46,7 @@ def image_key(doc: Document, step: Step) -> str:
     from .content import digest
 
     earlier = doc.steps[: next(k for k, s in enumerate(doc.steps) if s.id == step.id) + 1]  # También se ven los cables ya puestos
-    look = [(p, part_key(doc, p), doc.parts[p].color, doc.parts[p].material) for p in [*before(doc, step), *step.parts]]
+    look = [(p, part_key(doc, p), doc.parts[p].color, doc.parts[p].material, *([f] if (f := doc.parts[p].finish) else [])) for p in [*before(doc, step), *step.parts]]
     return digest(["modelos", step.model_dump(include={"parts", "path", "turns", "axis", "action", "cables"}), look, [doc.cables[c].model_dump() for s in earlier for c in s.cables if c in doc.cables]])
 
 

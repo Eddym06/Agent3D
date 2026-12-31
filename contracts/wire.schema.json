@@ -2432,6 +2432,27 @@
      "description": "Sustituye a la del material",
      "title": "Density"
     },
+    "finish": {
+     "anyOf": [
+      {
+       "enum": [
+        "matte",
+        "satin",
+        "gloss",
+        "mirror",
+        "rubber",
+        "translucent"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Acabado: mate, satinado, brillante, espejo, goma o translúcido. Solo cambia el aspecto; null = el del material",
+     "title": "Finish"
+    },
     "geometry": {
      "title": "Geometry",
      "type": "string"
@@ -2528,6 +2549,7 @@
     "material",
     "density",
     "color",
+    "finish",
     "visible",
     "locked",
     "supply",

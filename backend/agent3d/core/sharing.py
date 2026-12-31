@@ -224,7 +224,7 @@ def merge(base: Document, mine: Document, now: Document, clone: Any) -> tuple[Do
     return out, []
 
 
-FIELDS = {"name": "el nombre", "color": "el color", "material": "el material", "geometry": "la forma", "pose": "la posición", "home": "el sitio", "visible": "si se ve",
+FIELDS = {"name": "el nombre", "color": "el color", "finish": "el acabado", "material": "el material", "geometry": "la forma", "pose": "la posición", "home": "el sitio", "visible": "si se ve",
           "locked": "el bloqueo", "parent": "el grupo", "density": "la densidad", "supply": "cómo se consigue", "value": "la posición", "limits": "los topes", "motor": "el motor"}
 KINDS = {"parts": "la pieza", "joints": "la junta", "groups": "el grupo", "materials": "el material", "couplings": "el acople", "annotations": "la nota", "cables": "el cable"}
 

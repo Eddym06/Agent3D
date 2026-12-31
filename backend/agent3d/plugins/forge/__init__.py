@@ -19,6 +19,7 @@ from pydantic import Field
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
+from ...core.finishes import FINISHES, NAMES
 from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
@@ -34,6 +35,8 @@ if TYPE_CHECKING:
 
 KEY = "forge"
 SUPPLY = ("buy", "print", "cut", "make")
+LOOK = {"material": "material", "color": "color", "finish": "acabado", "supply": "cómo se consigue"}  # Lo que el texto dice de una pieza y se puede cambiar a mano
+SEVERAL = 4  # Piezas: desde aquí, que todas sean del mismo material suele ser un olvido
 
 
 _last: WeakKeyDictionary[Runtime, tuple[Any, engine.AssemblyResult, dict[str, Geometry]]] = WeakKeyDictionary()  # el último conjunto leído
@@ -96,7 +99,7 @@ def _material(doc: Document, name: str) -> str:
     for m in doc.materials.values():
         if low in (m.id.lower(), m.name.lower()):
             return m.id
-    raise NotFound("material", name, list(doc.materials)[:30])
+    raise NotFound("material", name, list(doc.materials)[:60])
 
 
 def _bought(ctx: Context, mine: dict[str, Any]) -> dict[str, str]:
@@ -130,6 +133,8 @@ def _make(ctx: Context, source: str, original: str | None, params: dict[str, Any
             raise A3DError("forge_failed", f"supply «{how}» no vale: usa {', '.join(SUPPLY)}.", status=422)
         if (c := said.get("color")) and not re.fullmatch(r"#[0-9a-fA-F]{6}", c):
             raise A3DError("forge_failed", f"color «{c}» no vale: usa \"#rrggbb\".", status=422)
+        if (look := said.get("finish")) and look not in FINISHES:
+            raise A3DError("forge_failed", f"finish «{look}» no vale: usa {NAMES}.", status=422)
     return out
 
 
@@ -159,6 +164,27 @@ def _advice(ctx: Context, r: engine.AssemblyResult) -> dict[str, Any]:
     return {"teeth": found} if found else {}
 
 
+def _one_material(ctx: Context, source: str, r: engine.AssemblyResult) -> list[str]:
+    """Aviso si un conjunto grande es todo del mismo material y su texto no dice por qué. La explicación es un comentario en la línea de `material` o en la de encima."""
+    used = {p.settings.get("material") for p in r.pieces}
+    if len(r.pieces) < SEVERAL or None in used or len(ids := {_material(ctx.doc, str(m)) for m in used}) != 1:
+        return []
+    lines = source.splitlines()
+    for i, line in enumerate(lines):
+        code, _, why = line.partition("//")
+        if re.search(r"\bmaterial\s+[\"\w]", code) and (why.strip() or i and re.match(r"\s*//\s*\S", lines[i - 1])):
+            return []
+    return [f"Las {len(r.pieces)} piezas son de {ctx.doc.materials[ids.pop()].name}. Si alguna es de goma, vidrio, metal u otra cosa, dilo con `material` dentro de su piece (tema materials). "
+            "Si es a propósito, explica por qué en un comentario junto a `material`."]
+
+
+def _whole(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, str] | None = None) -> dict[str, Any]:
+    """Lo que se cuenta de un conjunto al crearlo o cambiarlo."""
+    out = assemblies.told(r, shapes, ids) | _advice(ctx, r)
+    out["warnings"] = _one_material(ctx, source, r) + out["warnings"]
+    return out
+
+
 def _shapes(ctx: Context, r: engine.AssemblyResult) -> dict[str, Geometry]:
     """Las copias de una pieza comparten forma: se guarda una vez."""
     kept: dict[int, Geometry] = {}
@@ -182,20 +208,22 @@ def _read_set(ctx: Context, mine: dict[str, Any]) -> tuple[engine.Result | engin
 
 
 def _dress(ctx: Context, part: Part, name: str, settings: dict[str, str], was: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
-    """Nombre, material, color y suministro que dice el diseño. Si alguien cambió uno a mano y el diseño sigue diciendo lo mismo
+    """Nombre, material, color, acabado y suministro que dice el diseño. Si alguien cambió uno a mano y el diseño sigue diciendo lo mismo
     que antes (`was`), manda lo puesto a mano. Devuelve lo que dice el diseño, para la próxima vez, y qué se respetó."""
     part.name = name[:120]
-    said = {k: _material(ctx.doc, v) if k == "material" else v.lower() if k == "color" else v for k, v in settings.items() if k in ("material", "color", "supply")}
+    said = {k: _material(ctx.doc, v) if k == "material" else v.lower() if k == "color" else v for k, v in settings.items() if k in LOOK}
     kept = []
     if "weighs" in settings:  # Ya llega como densidad, kg/m³
         said["weighs"], part.density = settings["weighs"], round(float(settings["weighs"]), 3)
     elif was and "weighs" in was:
         part.density = None
+    if was and "finish" not in said and part.finish == was.get("finish"):
+        part.finish = None  # El texto ya no lo pide y nadie lo cambió a mano
     for k, v in said.items():
         if k == "weighs":
             continue
         if was is not None and was.get(k) == v and getattr(part, k) not in (v, None):
-            kept.append({"material": "material", "color": "color", "supply": "cómo se consigue"}[k])
+            kept.append(LOOK[k])
         else:
             setattr(part, k, v)
     return said, kept
@@ -252,7 +280,7 @@ class CreateParams(Params):
     travels: bool = Field(True, description="false se salta clear y reach, lo lento de un conjunto, mientras ajustas. El último cambio, con true")
 
 
-@command("forge.create", "Crear piezas con ForgeDown", kind="edit", examples=[{"source": 'forgedown 1\npart "Separador" {\n  material pla\n  param alto = 8 mm in 4..20 "Alto"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}'}])
+@command("forge.create", "Crear piezas con ForgeDown", kind="edit", examples=[{"source": 'forgedown 1\npart "Separador" {\n  material petg\n  param alto = 8 mm in 4..20 "Alto"\n  cuerpo = add cylinder d 12 mm h alto at [0, 0, 0]\n  paso = hole M5 on cuerpo.top\n}'}])
 def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     """Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge.learn. Queda suelta en el
     origen: colócala con parts.move y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema
@@ -263,13 +291,13 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     if isinstance(r, engine.AssemblyResult):
         shapes = _shapes(ctx, r)
         if p.preview:
-            return _brief({"name": r.name, "preview": True, **assemblies.told(r, shapes), **_advice(ctx, r)})
+            return _brief({"name": r.name, "preview": True, **_whole(ctx, p.source, r, shapes)})
         mine, sid, made = assemblies.create(ctx, p.source, r, shapes, _dress)
         made |= {"bought": used} if used else {}
         _keep(ctx.doc, {**designs(ctx.doc), **mine}, {sid: made})
         ctx.session.selection.parts, ctx.session.selection.faces = list(mine), []
         ctx.label = f"Diseñar «{r.name}»"[:80]
-        return _brief({"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **assemblies.told(r, shapes, assemblies.members(mine, sid)), **_advice(ctx, r), "joint_ids": made["joints"]})
+        return _brief({"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **_whole(ctx, p.source, r, shapes, assemblies.members(mine, sid)), "joint_ids": made["joints"]})
     g = _store(ctx, r.body, r.name)
     out = {"name": r.name, "preview": p.preview, **_told(r, g)}
     if p.preview:
@@ -461,14 +489,14 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         differ = {x.name for x in r.pieces if x.name not in old or ctx.doc.parts[old[x.name]].geometry != shapes[x.name].id or all_[old[x.name]]["at"] != matrix_pose(x.matrix).model_dump(mode="json")}
         plan = {"name": r.name, "preview": p.preview, "added": [x.name for x in r.pieces if x.name not in old], "removed": [n for n in old if n not in shapes], "steps_reused": r.reused}
         if p.preview:
-            return _brief(plan | assemblies.told(r, shapes, old) | _advice(ctx, r), differ)
+            return _brief(plan | _whole(ctx, source, r, shapes, old), differ)
         fresh, kept, done = assemblies.edit(ctx, source, r, shapes, {k: v for k, v in all_.items() if v.get("set") == sid}, sid, sets(ctx.doc).get(sid, {}), _dress, _set)
         kept = {k: v for k, v in kept.items() if k != "bought"} | ({"bought": used} if used else {})
         if p.drift != "stop":
             record.keep(ctx.doc, {k: v for k, v in record.notes(ctx.doc).items() if k not in fresh})
         _keep(ctx.doc, {**{k: v for k, v in all_.items() if v.get("set") != sid}, **fresh}, {sid: kept})
         ctx.label = (f"Cambiar {', '.join(p.params)} en «{r.name}»" if p.params and not (p.edits or p.source) else f"Cambiar el diseño de «{r.name}»")[:80]
-        out = plan | assemblies.told(r, shapes, assemblies.members(fresh, sid)) | _advice(ctx, r) | {"joint_ids": kept["joints"]}
+        out = plan | _whole(ctx, source, r, shapes, assemblies.members(fresh, sid)) | {"joint_ids": kept["joints"]}
         out["warnings"] += done.pop("warnings") + _respected(done.pop("by_hand"))
         return _brief(out | done, differ)
     was, g = ctx.geometry.meta(part.geometry), _store(ctx, r.body, r.name)
