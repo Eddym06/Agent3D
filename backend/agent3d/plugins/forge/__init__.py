@@ -695,6 +695,25 @@ def fix(ctx: Context, p: FixParams) -> dict[str, Any]:
     return _finish(ctx, p, mine, params, out, {"params": out["params"]})
 
 
+def rules(ctx: Context) -> list[dict[str, Any]]:
+    """Lo que piden los propios diseños (must, clear y reach), comprobado con todo su recorrido. `ok` es None si ese diseño no se pudo mirar."""
+    out: list[dict[str, Any]] = []
+    for pid, mine in {v.get("set") or k: (k, v) for k, v in designs(ctx.doc).items()}.values():
+        part = ctx.doc.parts[pid]
+        name = ctx.doc.groups[g].name if (g := sets(ctx.doc).get(mine.get("set") or "", {}).get("group")) in ctx.doc.groups else part.name
+        if _drifted(ctx, mine) if mine.get("set") else part.geometry != mine["geometry"]:
+            out.append({"ok": None, "text": f"«{name}» cambió por otro lado: las reglas de su diseño ya no hablan de esta forma."})
+            continue
+        try:
+            made = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine))
+        except A3DError as exc:
+            out.append({"ok": None, "text": f"«{name}» no se pudo rehacer desde su diseño: {exc.message}"})
+            continue
+        for c in margins.rules(made):
+            out.append({"ok": bool(c["ok"]), "text": f"{c.get('why') or c['rule']}{f' (da {c["value"]})' if c.get('value') not in (None, 'True', 'False') else ''}"})
+    return out
+
+
 @contextmanager
 def _copy(ctx: Context, p: FixParams | LightenParams, name: str) -> Iterator[tuple[Any, list[dict[str, Any]], dict[str, Any]]]:
     """Abre una copia del proyecto en otro proceso, con el diseño que toca. Deja en `p.part` cuál es."""

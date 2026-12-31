@@ -42,7 +42,7 @@ GROUPS: dict[str, tuple[str, dict[str, str]]] = {
                         update="fea.update_study", delete="fea.delete_study", duplicate="fea.duplicate_study", list="fea.list_studies"),
     "fea_results": _group("Resultados de resistencia", "fea", "probe show from_motion modes buckling thermal warp warp_measure", list="fea.list_results", get="fea.get_result", delete="fea.delete_result"),
     "fea_install": _group("Gmsh, CalculiX y emuladores", "fea", "", status="fea.tools", install="fea.install_tools", basics="basics.status", install_basics="basics.install"),
-    "checks": _group("Requisitos que el diseño tiene que cumplir", "checks", "add update remove list run"),
+    "checks": _group("Requisitos que el diseño tiene que cumplir, y la prueba final de todo", "checks", "add update remove list run", final="final.run", final_report="final.get_report"),
     "verify": _group("Verificación geométrica", "verify", "run accept", report="verify.get_report"),
     "safety": _group("Revisión de riesgos", "safety", "set_context review note", report="safety.get_report"),
     "fits": _group("Ajustes y probetas", "fits", "recommend check stack create_coupon remove_coupon record forget list"),

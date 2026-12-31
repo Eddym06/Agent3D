@@ -52,6 +52,8 @@ Los choques se miran una vez al terminar cada parte y otra al final, no tras cad
 Si algo falla, arregla el diseño, no la prueba. Vuelve al plan y corrígelo también.
 
 ### 6. Entrega
+Haz la [prueba final](requisitos.md) y da su respuesta tal cual: sí, no o no se pudo mirar.
+
 Apunta en `plan.md` cada prueba con su cifra, y di qué funciona, qué no y qué no se pudo probar. «Terminado» es que cumple la lista del plan, no que se ve bien.
 
 ## Errores comunes

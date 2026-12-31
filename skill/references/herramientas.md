@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 293 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 295 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -3403,6 +3403,26 @@ Exporta una cara o desplegado a DXF o SVG en mm. Visto desde fuera de la pieza, 
 
 `export({"do": "outline", "part": "p_1a2b3c4d"})`  
 `export({"do": "outline", "part": "p_1a2b3c4d", "format": "svg", "face": "f_9c8b7a6d"})`  
+
+## final
+
+### checks(do="final_report")
+*Leer la prueba final* · consulta
+
+La última prueba de checks(do="final"), guardada con el proyecto. `stale` = el diseño cambió después: no vale, repítela. `report` es null si nunca se hizo.
+
+
+### checks(do="final")
+*Prueba final* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+La última comprobación antes de dar un diseño por terminado, en una sola respuesta: `answer` = yes, no o unknown (no se pudo mirar). Mueve las juntas de tope a tope y con sus motores, y revisa requisitos (checks y las reglas del diseño), resistencia, pandeo, montaje e impresión. `stages` dice de cada uno pass, fail, unknown o none (no aplica), con `why`, y `needs`: el comando que lo arregla o que falta para saberlo (`could` solo lo mejora). Aprovecha los cálculos que siguen al día, también tu última motion_simulate; no cambia el diseño ni descarga nada. Un unknown no es un sí: complétalo o cuéntaselo al usuario tal cual, y nunca digas que el diseño es seguro.
+
+- `min_factor` (número; de 1 a 100; por defecto `2`): Factor de resistencia que se exige a un estudio sin requisito propio (checks(do="add"), kind strength)
+- `bed` (3 × número): Cama de la impresora, mm. Vacío = 256 × 256 × 256, supuesta
+- `force` (sí/no; por defecto `false`): Repetir también lo que sigue al día
+
+`checks({"do": "final"})`  
+`checks({"do": "final", "min_factor": 3, "bed": [220, 220, 250]})`  
 
 ## gestures
 
