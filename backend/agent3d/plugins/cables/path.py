@@ -15,6 +15,7 @@ from ...core.curves import Curve, curve
 from ...core.models import Cable, CablePoint, Document
 from ..motion.kinematics import pose_matrix
 
+
 def place(doc: Document, point: CablePoint, where: str = "pose", moved: dict[str, np.ndarray] | None = None) -> np.ndarray | None:
     """Un punto en el mundo, mm. None si se borró su pieza. `moved` son matrices de piezas que sustituyen a su pose."""
     a = point.anchor

@@ -15,13 +15,25 @@ from typing import Any
 import numpy as np
 from build123d import Edge, Shape, Vector
 from nanocct.BRep import BRep_Tool
-from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeSolid, BRepBuilderAPI_MakeWire, BRepBuilderAPI_Sewing
+from nanocct.BRepBuilderAPI import (
+    BRepBuilderAPI_MakeEdge,
+    BRepBuilderAPI_MakeFace,
+    BRepBuilderAPI_MakeSolid,
+    BRepBuilderAPI_MakeWire,
+    BRepBuilderAPI_Sewing,
+)
 from nanocct.BRepLib import BRepLib
 from nanocct.BRepPrimAPI import BRepPrimAPI_MakePrism, BRepPrimAPI_MakeRevol
 from nanocct.Geom import Geom_BSplineCurve, Geom_BSplineSurface, Geom_TrimmedCurve
 from nanocct.GeomConvert import GeomConvert
 from nanocct.gp import gp_Ax1, gp_Dir, gp_Pln, gp_Pnt, gp_Vec
-from nanocct.NCollection import NCollection_Array1__double, NCollection_Array1__gp_Pnt, NCollection_Array1__int, NCollection_Array2__double, NCollection_Array2__gp_Pnt
+from nanocct.NCollection import (
+    NCollection_Array1__double,
+    NCollection_Array1__gp_Pnt,
+    NCollection_Array1__int,
+    NCollection_Array2__double,
+    NCollection_Array2__gp_Pnt,
+)
 from scipy.interpolate import BSpline, make_interp_spline
 
 from .evaluate import Wrong
