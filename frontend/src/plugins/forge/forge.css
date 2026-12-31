@@ -62,13 +62,14 @@
 .forge-point[data-tied] > span { border: 2.5px solid var(--accent); border-radius: 3px; background: var(--surface); box-shadow: 0 0 0 1px var(--surface); }
 .forge-point em { position: absolute; left: 28px; top: 50%; width: max-content; max-width: 220px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); font-size: 12px; font-style: normal; translate: 0 -50%; opacity: 0; transition: opacity var(--dur-tap); }
 .forge-point:hover em, .forge-point:focus-visible em, .forge-point[aria-pressed="true"] em, .forge-area[data-drag] .forge-point[data-tied] em { opacity: 1; }
+.forge-point[data-bad] em { border-color: var(--danger); color: var(--danger); opacity: 1; }
 .forge-plus { color: var(--accent); }
 .forge-plus svg { position: static; box-sizing: content-box; width: 10px; height: 10px; padding: 2px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface); }
 .forge-area[data-drag] .forge-plus { opacity: 0; }
 @media (pointer: coarse) { .forge-point, .forge-plus { width: 44px; height: 44px; margin: -22px 0 0 -22px; } .forge-kinds button { min-height: 44px; } .forge-link { min-height: 44px; } }
 
-.forge-unfinished { position: absolute; left: 50%; top: 14px; z-index: 6; display: grid; width: max-content; max-width: min(420px, calc(100% - 24px)); max-height: min(60%, 460px); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); translate: -50%; }
-:has(.tree-focus) .forge-unfinished { top: 58px; }
+.forge-unfinished { position: absolute; left: 50%; top: var(--view-top, 14px); z-index: 6; display: grid; grid-template-rows: auto minmax(0, 1fr); width: max-content; max-width: min(420px, calc(100% - 24px)); max-height: min(100% - var(--view-top, 14px) - 72px, 460px); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-float); translate: -50%; }
+:has(.tree-focus) .forge-unfinished { top: calc(var(--view-top, 14px) + 44px); max-height: min(100% - var(--view-top, 14px) - 116px, 460px); }
 .forge-unfinished-head { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer; }
 .forge-unfinished-head svg:first-child { color: var(--warn); }
 .forge-unfinished-head b { font-weight: 600; }

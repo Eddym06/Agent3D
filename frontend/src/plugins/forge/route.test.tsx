@@ -5,7 +5,21 @@ import { addMessages } from "../../core/i18n";
 import { provideScene, type SceneApi, type Vec3 } from "../../core/scene";
 import { type Store, useStore } from "../../core/store";
 import { messages } from "./messages";
-import { middles, planeOf, type Route, sketch, spread, varies } from "./route";
+import { at as along, curve } from "../cables/path";
+import { follow, middles, planeOf, type Route, spread, varies } from "./route";
+
+/** Una línea suave por esos puntos, como la que manda el servidor. */
+function sketch(points: Vec3[], r: Pick<Route, "closed" | "bend">): Vec3[] {
+  const ring = r.closed && points.length > 2;
+  if (r.bend !== null) return ring ? [...points, points[0]!] : points;
+  // Cerrada: se le da una vuelta de más por cada lado y se usa la del medio.
+  const n = points.length, c = curve(ring ? [...points, ...points, ...points, points[0]!] : points);
+  if (!c) return points;
+  const from = ring ? n : 0, to = ring ? 2 * n : c.h.length, out: Vec3[] = [];
+  for (let k = from; k < to; k++) for (let i = 0; i < 16; i++) out.push(along(c, k, i / 16).p);
+  out.push(along(c, to - 1, 1).p);
+  return out;
+}
 
 const calls: { name: string; params: Record<string, unknown> }[] = [];
 let fails: string | null = null;
@@ -65,6 +79,16 @@ describe("cuentas del recorrido", () => {
     const ring: Vec3[] = [[0, 0, 0], [40, 0, 0], [40, 40, 0], [0, 40, 0]], loop = sketch(ring, { closed: true, bend: null });
     expect(loop[0]!.map((v) => Math.round(v))).toEqual(loop.at(-1)!.map((v) => Math.round(v)));
     expect(middles(bar({ closed: true, points: ring.map((p) => ({ at: p, kind: "point" as const, fixed: false })), line: loop }))).toHaveLength(4);
+  });
+  it("al arrastrar, la línea va con sus puntos y conserva cómo sale de cada cara", () => {
+    // Sale recta hacia arriba, como de una boca: una curva solo por los puntos no lo sabría.
+    const line: Vec3[] = [[0, 0, 0], [0, 0, 20], [20, 0, 40], [40, 0, 20], [40, 0, 0]], from: Vec3[] = [line[0]!, line[2]!, line[4]!];
+    expect(follow({ line, closed: false }, from, from)).toEqual(line);
+    const moved = follow({ line, closed: false }, from, [from[0]!, [20, 0, 60], from[2]!]);
+    expect([moved[0], moved[2], moved[4]]).toEqual([[0, 0, 0], [20, 0, 60], [40, 0, 0]]);
+    expect(moved[1]![0]).toBe(0);
+    const ring: Vec3[] = [[0, 0, 0], [40, 0, 0], [40, 40, 0], [0, 40, 0], [0, 0, 0]], turned = follow({ line: ring, closed: true }, ring.slice(0, 4), [[-5, 0, 0], ...ring.slice(1, 4)]);
+    expect([turned[0], turned[3], turned[4]]).toEqual([[-5, 0, 0], [0, 40, 0], [-5, 0, 0]]);
   });
   it("sabe si está en un plano", () => {
     expect(planeOf(at)!.map(Math.abs)).toEqual([0, 1, 0]);
@@ -151,6 +175,24 @@ describe("puntos en el visor", () => {
     fireEvent.pointerUp(alone, px([50, 0, 10]));
     await quiet();
     expect((sent("forge.glimpse").at(-1)!.route as { points: { keep: number }[] }).points[2]!.keep).toBe(2);
+  });
+  it("si la cara no vale, lo dice junto al punto y no se queda en otra por la que pasó", async () => {
+    open();
+    render(<Handles />);
+    const end = screen.getByRole("button", { name: "Punto 3 de 3" });
+    fireEvent.pointerDown(end, px([40, 0, 0]));
+    under = { part: "b", face: "f1" };
+    fireEvent.pointerMove(end, px([50, 0, 10]));
+    await quiet();
+    fails = "Esa cara no tiene un nombre propio en el diseño.";
+    under = { part: "b", face: "f2" };
+    fireEvent.pointerMove(end, px([52, 0, 12]));
+    await quiet();
+    expect(screen.getByText(fails)).toBeTruthy();
+    fireEvent.pointerUp(end, px([52, 0, 12]));
+    await quiet();
+    expect(sent("forge.edit")).toHaveLength(0);
+    expect(screen.getByText(fails)).toBeTruthy();
   });
   it("si no cabe, dice por qué y no guarda nada", async () => {
     open();
