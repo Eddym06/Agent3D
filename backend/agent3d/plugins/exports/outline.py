@@ -469,7 +469,7 @@ def _pick_flat(mapping: Any) -> dict[str, Any] | None:
 def _make_forge(ctx: Context, source: str, design: dict[str, Any]) -> Any:
     from ..forge import _bought, _make
 
-    return _make(ctx, source, design.get("original"), bought=_bought(ctx, design))
+    return _make(ctx, source, design.get("original"), bought=_bought(ctx, design), partial=True)
 
 
 def _forge_sheet(ctx: Context, part: Any, design: dict[str, Any]) -> tuple[dict[str, Any], list[str]] | None:

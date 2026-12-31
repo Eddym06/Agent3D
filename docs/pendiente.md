@@ -50,6 +50,7 @@ Lo grave ya está arreglado. Falta, por orden de utilidad:
 
 ## 4. ForgeDown
 Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
+- [ ] Aviso de conjunto incompleto: mirarlo en un navegador de verdad, en claro y oscuro. Hecho y con pruebas, sin ver.
 - [ ] Recorridos con curvas libres. *DeepSeek.*
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Tornillo sinfín y cónicos en espiral. Los helicoidales, en espiga y cónicos rectos están hechos.

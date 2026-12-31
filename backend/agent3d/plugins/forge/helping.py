@@ -87,7 +87,8 @@ place, una vez por pieza; la de referencia, antes:
   place p on axis otra.paso.side lift 5 mm flip  su Z en el eje de un cilindro o agujero, desde donde empieza; flip le da la vuelta
 joint nombre = fixed | revolute | slider | ball | cylindrical base móvil. El eje, con on cara, o axis x at [x, y, z]. Topes: limits a to b (y slide a to b en cylindrical). Un motor se declara en la unión (tema coupled). Una por pareja de piezas.
 fit nombre = eje in agujero kind press | snap | turn | slide clearance holgura. Es por lado y se comprueba: el agujero mide eje + 2*holgura.
-SE NIEGA si dos piezas se cortan al montarlas. No mira los choques al mover: para eso, motion.
+SI ALGO FALLA, lo demás se queda. create y edit crean las piezas que salen y dan juntos todos los errores: `failed` (qué, línea, causa y arreglo), `omitted` (lo que solo esperaba a algo que falló: no es otro error) y `overlaps` (piezas buenas que se cortan). Mientras haya algo ahí, el conjunto está incompleto y exportar, imprimir o simular lo avisa. No lo vuelvas a crear: arregla las líneas, todas a la vez, con un solo forge.edit. Una pieza que ya estaba y ahora falla conserva su última forma buena (`kept_last_shape`).
+`overlaps` es del montaje. Los choques al mover, en motion.
 CAMBIAR: forge.edit con cualquiera de sus piezas. Una pieza sigue siendo la misma mientras conserve su nombre en el texto.
 COPIAS Y SUBCONJUNTOS: tema subassemblies (place con varios puntos, fila o círculo; assembly con nombre y medidas de entrada)."""
 
@@ -135,7 +136,7 @@ COPIAS DE UNA PIEZA. Se declara una vez y se coloca varias. La geometría se cal
   place pata as pata_der at [20 mm, 0, 0]
 Las copias se numeran desde 0, como las de un taladro repetido, también si solo hay una, y añadir una al final no cambia el nombre de las demás.
 Una unión o un encaje con el nombre del grupo vale para todas: joint fija = fixed base pata da fija[0], fija[1]… Con pata[0] es solo esa. Así el número de copias puede ser una medida.
-Se niegan dos copias con el mismo nombre y las copias que se cortan entre sí.
+Se niegan dos copias con el mismo nombre; las que se cortan entre sí se crean y salen en `overlaps`.
 
 SUBCONJUNTOS. Un assembly con nombre y medidas de entrada se declara fuera del principal y se usa como un bloque:
   assembly pinza "Pinza" {
@@ -157,7 +158,7 @@ SUBCONJUNTOS. Un assembly con nombre y medidas de entrada se declara fuera del p
     joint izq = fixed brazo pinza_izq.cuerpo
   }
 Cada uso es una copia entera: se coloca con place como un bloque y conserva sus uniones y encajes, con los nombres prefijados (pinza_izq.giro). Sus caras se nombran pinza_izq.dedo.c.top. Hasta tres niveles de subconjuntos.
-Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), dos copias con el mismo nombre y las copias que se cortan. make_assembly devuelve todo ya aplanado y dice en shared qué piezas comparten forma."""
+Se niegan un subconjunto que se contiene a sí mismo (directo o por otro), y dos copias con el mismo nombre. make_assembly devuelve todo ya aplanado y dice en shared qué piezas comparten forma."""
 
 BOUGHT = """PIEZAS COMPRADAS Y PUNTOS DE MONTAJE (tema bought)
 

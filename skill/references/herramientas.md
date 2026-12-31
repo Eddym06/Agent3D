@@ -2171,7 +2171,7 @@ Empieza un diseño a partir de la forma actual de una pieza STEP. Sus medidas or
 ### forge(do="create")
 *Crear piezas con ForgeDown* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Para formas orgánicas (mangos, figuras), tema sculpt: salen como malla.
+Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee antes forge(do="learn"). Queda suelta en el origen: colócala con parts_place(do="move") y únela con joints. Varias que encajan entre sí van juntas en un `assembly` (tema assembly): sale una pieza por cada `piece`, ya colocadas y con sus juntas. Si alguna falla, salen las demás y `failed` da todos los errores: corrígelos con forge(do="edit"), sin crearlo otra vez. Para formas orgánicas (mangos, figuras), tema sculpt: salen como malla.
 
 - `source`* (texto): El diseño: «forgedown 1» y una part "Nombre" { … }, o un assembly con varias piezas
 - `preview` (sí/no; por defecto `false`): Solo calcula y dice cómo quedaría; no cambia nada
@@ -2182,7 +2182,7 @@ Pieza nueva desde un diseño en texto, con medidas que luego se cambian. Lee ant
 ### forge(do="edit")
 *Cambiar un diseño* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a sus caras. En un conjunto vale cualquiera de sus piezas y se rehacen todas: las de `piece` nuevo se crean y las que ya no salen se borran.
+Cambia medidas (`params`), líneas (`edits`) o todo el texto (`source`) y rehace la pieza en su sitio. Notas, juntas y estudios siguen a sus caras. En un conjunto vale cualquiera de sus piezas y se rehacen todas: las de `piece` nuevo se crean, las que se quitan del texto se borran y la que falla conserva su última forma buena.
 
 - `part`* (texto)
 - `params` (objeto): Medidas nuevas en su unidad: {"ancho": 50}

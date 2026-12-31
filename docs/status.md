@@ -8,6 +8,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 
 ### Diseñar y armar
 - **ForgeDown**, el lenguaje de diseño propio: piezas y conjuntos en texto, con caras con nombre, engranajes, chapa, esculpido, tornillería y reglas que se comprueban solas ([forgedown](forgedown/README.md)).
+- **Un fallo no tumba el conjunto:** si alguna pieza de un `assembly` falla, se crean las demás y todos los errores vuelven juntos, con lo que solo esperaba a otra aparte. Al editar, la pieza que falla conserva su última forma buena. Mientras falte algo, el conjunto está incompleto: se ve sobre la escena y exportar, imprimir o simular lo avisa ([lenguaje](forgedown/lenguaje.md)).
 - **Esculpido:** los retoques se pueden poner sobre la piel («delante, al 70 % del largo») y siguen a la forma si cambia; las piezas esculpidas se vacían con la pared pedida, y las aristas vivas y los cantos salen limpios. Ejemplo: `examples/forgedown/empunadura.forge`.
 - **Engranajes** rectos, helicoidales, en espiga, cónicos, coronas y cremalleras. Colocados con `mesh`, se comprobó que giran un diente entero sin cortarse y que a 0,4 mm menos sí se cortan.
 - **Tolerancias de todo el mecanismo** (`fits.stack`): cuántos conjuntos de cada cien montarían con los errores de fabricación, qué ajuste es el justo y qué medida manda. Solo ejes en agujeros, y con errores de partida que hay que cambiar por los de cada máquina.

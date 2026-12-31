@@ -23,6 +23,6 @@ export function order(kind: Kind, all: string[], picked: string[], face: string 
   return { command: "export.model", params: { format: kind, parts: picked, ...(kind === "stl" ? { merge: true } : {}) } };
 }
 
-export interface Made { url: string; file: string; warnings?: string[]; skipped?: { name?: string; what?: string; reason: string }[]; face_auto?: boolean }
+export interface Made { url: string; file: string; /** Aviso de un conjunto a medias. */ incomplete?: string; warnings?: string[]; skipped?: { name?: string; what?: string; reason: string }[]; face_auto?: boolean }
 /** Lo que la persona tiene que saber del archivo que acaba de bajar. */
-export const remarks = (r: Made) => [...(r.warnings ?? []), ...(r.skipped ?? []).map((x) => `${x.name ?? x.what ?? ""}: ${x.reason}`)];
+export const remarks = (r: Made) => [...(r.incomplete ? [r.incomplete] : []), ...(r.warnings ?? []), ...(r.skipped ?? []).map((x) => `${x.name ?? x.what ?? ""}: ${x.reason}`)];
