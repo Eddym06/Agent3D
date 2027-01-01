@@ -171,3 +171,14 @@ def seen_box(doc: Document, parts: Iterable[Part], value: float) -> Box:
         points.append(p)
     every = np.vstack(points)
     return every.min(axis=0), every.max(axis=0)
+
+
+def fit_distance(box: Box, direction: np.ndarray, fov: float, aspect: float = 1.0, fill: float = 0.86) -> float:
+    """A qué distancia del centro se ve entera una caja, mirando desde `direction`. Como `fitBox` de la interfaz: más justo que con una esfera."""
+    low, high = box
+    half = np.maximum((high - low) / 2, 0.05)
+    back = direction / np.linalg.norm(direction)
+    right = np.cross((0, 0, 1), back)
+    right = right / n if (n := float(np.linalg.norm(right))) > 1e-5 else np.array((1.0, 0, 0))
+    up, tan, v = np.cross(back, right), float(np.tan(np.radians(fov) / 2)), _corners(-half, half)
+    return float((np.maximum(np.abs(v @ right) / (tan * aspect), np.abs(v @ up) / tan) / fill + v @ back).max())

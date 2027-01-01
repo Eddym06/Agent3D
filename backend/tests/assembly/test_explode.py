@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from agent3d.plugins.assembly.explode import offsets, seen_box, stagger
+from agent3d.plugins.assembly.explode import _corners, offsets, seen_box, stagger
 
 REPO = Path(__file__).parents[3]
 PARITY = REPO / "frontend" / "src" / "plugins" / "viewer" / "parity.json"
@@ -41,10 +41,16 @@ def test_first_out_is_what_is_outside():
 
 @pytest.mark.parametrize("value", [0.0, 0.5, 1.0])
 def test_view_look_frames_what_is_seen(rt, run, value):
-    """Todo lo despiezado cabe en el cono de la cámara, y no se aleja de más."""
+    """Todo lo despiezado entra en la imagen, también en una cuadrada, y la llena: no se aleja de más."""
     run("project.open", path=str(REPO / "examples" / "prensa" / "prensa.a3d"))
     rt.project.session.explode = value
-    cam = run("view.look", view="iso")
-    low, high = seen_box(rt.project.document, rt.project.document.parts.values(), value)
-    away, radius = np.linalg.norm(np.array(cam["position"]) - cam["target"]), np.linalg.norm(high - low) / 2
-    assert np.allclose(cam["target"], (low + high) / 2) and radius < away * np.sin(np.radians(cam["fov"] / 2)) < radius * 1.2
+    for view in ("iso", "front", "top"):
+        cam = run("view.look", view=view)
+        box = seen_box(rt.project.document, rt.project.document.parts.values(), value)
+        eye, target = np.array(cam["position"]), np.array(cam["target"])
+        front = (target - eye) / np.linalg.norm(target - eye)
+        right = np.cross(front, (0, 0, 1))
+        right /= np.linalg.norm(right)
+        v = _corners(*box) - eye
+        share = max(np.abs(v @ side / (v @ front)).max() for side in (right, np.cross(right, front))) / np.tan(np.radians(cam["fov"] / 2))
+        assert np.allclose(target, (box[0] + box[1]) / 2) and 0.7 < share < 0.9, view

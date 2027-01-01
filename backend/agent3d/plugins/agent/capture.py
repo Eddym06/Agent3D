@@ -18,11 +18,18 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
 from ...core.models import Camera
-from ..assembly.explode import seen_box
+from ..assembly.explode import fit_distance, seen_box
 from .render import render
 
 if TYPE_CHECKING:
     from ...core.runtime import Runtime
+
+
+def filming() -> bool:
+    from ..video import filming  # Aquí dentro: el agente se carga antes que los demás
+
+    return filming()
+
 
 _pending: dict[str, threading.Event] = {}
 _arrival = threading.Lock()
@@ -77,12 +84,8 @@ def world_box(ctx: Context, parts: list[str], explode: float = 0.0) -> tuple[np.
 def frame(ctx: Context, view: str, parts: list[str], aspect: float, explode: float = 0.0) -> Camera:
     """Cámara para ver unas piezas enteras. `explode`: lo despiezado que se van a ver; el servidor las dibuja siempre armadas."""
     lo, hi = world_box(ctx, parts, explode)
-    center, radius = (lo + hi) / 2, max(float(np.linalg.norm(hi - lo)) / 2, 0.5)
-    fov = 35.0
-    half = math.radians(fov) / 2
-    distance = radius * 1.08 / math.sin(min(half, math.atan(math.tan(half) * aspect)))
-    direction = np.array(VIEWS[view], float)
-    eye = center + direction / np.linalg.norm(direction) * distance
+    center, fov, direction = (lo + hi) / 2, 35.0, np.array(VIEWS[view], float)
+    eye = center + direction / np.linalg.norm(direction) * fit_distance((lo, hi), direction, fov, aspect)
     return Camera(position=tuple(eye.tolist()), target=tuple(center.tolist()), fov=fov)
 
 
@@ -119,6 +122,8 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
     (solo piezas en su pose guardada: sin cables, objetos ni manos de una escena, notas, mapas ni explosión). En ese caso `note` lo recuerda."""
     for pid in p.parts + p.highlight:
         ctx.part(pid)
+    if filming():
+        raise A3DError("video_busy", "La ventana está grabando un video: lo que enseña ahora no es el proyecto.", hint="Espera a que acabe con jobs.wait.")
     lost = p.camera is None and p.view == "current" and ctx.actor == "agent" and any(x.visible for x in ctx.doc.parts.values()) and _misses(ctx, ctx.session.camera)
 
     def aim(explode: float) -> Camera | None:
