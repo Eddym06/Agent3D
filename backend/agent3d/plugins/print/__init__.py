@@ -22,7 +22,7 @@ from ...core.materials import CATALOG, family
 from ...core.models import Part
 from ..steps.propose import is_fastener
 from . import cabin, explore, motion, orca, programs, slicing, together
-from .check import WARP, Solid, best_orientations, check, quat_down, rotation
+from .check import WARP, Solid, best_orientations, quat_down, rotation, sure
 from .slicing import FIELDS, Recipe
 from .together import ALONE
 
@@ -44,6 +44,11 @@ def _solid(ctx: Context, part: str, quality: str = "draft") -> Solid:
     if s.volume <= 0:
         raise A3DError("not_solid", f"«{ctx.part(part).name}» no es un sólido cerrado.", hint="Repárala en el CAD y vuelve a importarla.")
     return s
+
+
+def reviewed(ctx: Context, part: str, quat: list[float], **how: Any) -> dict[str, Any]:
+    """La revisión de una pieza en esa postura."""
+    return sure(_solid(ctx, part), lambda: _solid(ctx, part, "fine"), quat, **how)
 
 
 def _included(ctx: Context, part: Part) -> bool:
@@ -296,7 +301,7 @@ def check_(ctx: Context, p: CheckParams) -> dict[str, Any]:
         quat = _quat(ctx, pid)
         same = (part.geometry, tuple(quat), material, p.nozzle, p.layer_height, p.overhang_angle, tuple(p.bed))
         if (result := _CHECKED.pop(same, None)) is None:
-            result = check(_solid(ctx, pid), quat, material=material, nozzle=p.nozzle, layer=p.layer_height, limit=p.overhang_angle, bed=p.bed)
+            result = reviewed(ctx, pid, quat, material=material, nozzle=p.nozzle, layer=p.layer_height, limit=p.overhang_angle, bed=p.bed)
         _CHECKED[same] = result
         while len(_CHECKED) > 4000:
             _CHECKED.pop(next(iter(_CHECKED)), None)
@@ -393,7 +398,7 @@ def slice_(ctx: Context, p: SliceParams) -> dict[str, Any]:
         warnings.append({"code": "trapped_support", "level": "high", "message": "Lleva soportes y hay piezas montadas: pueden quedar dentro y trabarlas.", "fix": "Lamina con supports=false."})
     for pid in chosen:
         name, layer = ctx.part(pid).name, ready.recipe.layer_height or 0.2
-        seen = check(_solid(ctx, pid), _quat(ctx, pid), material=cabin.plastic_of(ready.filament, str(ready.recipe.filament)) or "pla",
+        seen = reviewed(ctx, pid, _quat(ctx, pid), material=cabin.plastic_of(ready.filament, str(ready.recipe.filament)) or "pla",
                      nozzle=float((ready.machine.get("nozzle_diameter") or [0.4])[0]), layer=layer, limit=45, bed=tuple(ready.bed))  # type: ignore[arg-type]
         warnings += [{"part": pid, "name": name, **w} for w in seen["warnings"] if w["level"] == "high" and not (pid in tied and w["code"] in ALONE) and not (out["has_supports"] and w["code"] in ("overhang", "unstable"))]
     out["warnings"] = warnings

@@ -65,7 +65,7 @@ Lee **solo** la guía de lo que vas a hacer; ninguna hace falta por adelantado.
 | Copiar un objeto real a partir de sus fotos | [fotos](guides/fotos.md) |
 | Colocar y encajar piezas | [ensamblar](guides/ensamblar.md) |
 | Juntas, límites, motores, física y tirar de las piezas en vivo | [simulacion](guides/simulacion.md) |
-| Límites que el diseño tiene que cumplir | [requisitos](guides/requisitos.md) |
+| Límites que el diseño tiene que cumplir, y la prueba final antes de darlo por terminado | [requisitos](guides/requisitos.md) |
 | ¿Chocan las piezas? Quietas, `parts_check_collisions`; al abrir, cerrar o girar, la misma con `travel: true` | [simulacion](guides/simulacion.md) |
 | Orden de montaje, herramientas, insertos, choques al entrar | [armado](guides/armado.md) |
 | Grabar las manos del usuario y usar el gesto en un paso | [gestos](guides/gestos.md) |

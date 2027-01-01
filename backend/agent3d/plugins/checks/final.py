@@ -18,11 +18,12 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Document
+from .. import forge, verify
 from .. import print as printing
-from .. import verify
 from ..fea.buckling import BucklingParams, buckling
 from ..fea.run import SolveParams, solve
 from ..fea.study import studies
+from ..forge import unfinished
 from ..motion.hold import HoldParams, hold
 from ..motion.kinematics import DOFS
 from ..print import orca, slicing
@@ -54,7 +55,7 @@ def waived(doc: Document) -> dict[str, str]:
 
 def _print(doc: Document) -> str:
     """Huella de lo que puede cambiar la respuesta. Dónde están ahora las piezas también: los choques se miran ahí."""
-    ext = {k: doc.ext.get(k) for k in ("fea", "print", "verify")} | {"checks": doc.ext.get("checks", {}).get("items")}
+    ext = {k: doc.ext.get(k) for k in ("fea", "forge", "print", "verify")} | {"checks": doc.ext.get("checks", {}).get("items")}
     parts = [p.model_dump(mode="json", exclude={"name", "color", "visible", "locked"}) for p in doc.parts.values()]
     joints = [j.model_dump(mode="json", exclude={"name", "value"}) for j in doc.joints.values()]
     rest = [[c.model_dump(mode="json", exclude={"name"}) for c in doc.couplings.values()], [s.model_dump(mode="json") for s in doc.steps]]
@@ -148,9 +149,15 @@ def _strength(ctx: Context, calculate: bool) -> Row:
 
 
 def _requirements(ctx: Context, _: bool) -> Row:
-    if not items(ctx.doc):
+    """Los requisitos escritos con checks.add y lo que pide el texto de cada diseño: must, clear, reach y que salga entero."""
+    rows: list[Row] = [{"name": "Diseño a medias", "status": "fail", "text": x, "needs": "forge.edit"} for x in unfinished.notes(ctx.doc)]
+    rows += [{"part": r["part"], "name": r["name"], "status": "unknown" if r["ok"] is None else "pass" if r["ok"] else "fail", "text": r["text"], **({} if r["ok"] else {"needs": "forge.edit"})}
+             for r in forge.rules(ctx)]
+    if items(ctx.doc):
+        rows += [{"check": r["id"], "name": r["name"], **{k: r[k] for k in ("status", "text", "needs") if r.get(k)}} for r in run(ctx, RunParams())["checks"]]
+    if not rows:
         return _row("unknown", "No hay requisitos escritos: no se sabe qué tiene que cumplir.", needs="checks.add")
-    return _worst([{"check": r["id"], "name": r["name"], **{k: r[k] for k in ("status", "text", "needs") if r.get(k)}} for r in run(ctx, RunParams())["checks"]])
+    return _worst(rows)
 
 
 def _worst(rows: list[Row]) -> Row:

@@ -1,6 +1,6 @@
 # Pendiente y futuro
 
-Actualizado el 31-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
+Actualizado el 1-1-2027. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
 
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
@@ -11,27 +11,40 @@ La licencia AGPL-3.0 está puesta y Niko-Vanetti aceptó `CONTRIBUTING.md` por e
 
 **Componentes:** la tanda 3 está en `main`; la 4 sigue en otra sesión.
 
-## Cierre: lo que no depende del dueño ni de pruebas físicas
-Orden propuesto para dar la aplicación por cerrada (27-12-2026). Las ideas nuevas están en [ideas.md](ideas.md) y no entran aquí.
-1. **Compiladores recortados.** Si la persona ya tiene el suyo, se usa y no se toca; si no, se baja recortado de GitHub Release. STM32: hecho y publicado (`compiladores-stm32-1`), 27 MB en vez de 323, para Blue Pill y Black Pill. ESP32, S3, C3 y P4: hecho y publicado (`compiladores-esp32-1`), de 143 a 174 MB en vez de 1,9 GB y 0,8 GB en disco en vez de 6,4.
-2. Repetir la prueba a ciegas del brazo y corregir lo que salga. Es el examen final.
-3. Comparar pantalla y datos en la fresadora nueva.
-4. Pasar todas las pruebas y el instalador en limpio, y preparar la versión 1.0. *Publicarla lo decide el dueño.*
+## Lo que falta para la 1.0
+Lista exacta al 1-1-2027. Lo demás de este documento puede ir después de la 1.0. Las ideas nuevas están en [ideas.md](ideas.md).
+
+**Se puede hacer sin el dueño**
+1. Prueba final única (`checks.final`): hecha, con su pantalla. Ya cuenta también las reglas del propio diseño y no toma por pared el borde donde se juntan dos caras.
+2. Todas las pruebas, por grupos y en GitHub, y el instalador en un Windows limpio: pasaron el 31-12-2026 ([status.md](status.md)), antes de la petición 32. El instalador hay que repetirlo; las pruebas se repiten sobre el código que se vaya a publicar.
+3. Subir el número de `0.1.0` a `1.0.0` (`backend/pyproject.toml`, `backend/agent3d/__init__.py` y `frontend/package.json`) y escribir las notas de la versión. Se hace al final, cuando no quede nada por unir.
+
+**Lo decide el dueño**
+1. Visto bueno al boceto de la pantalla de fotos. Sin ella la persona no puede dar el permiso y la IA no ve ninguna foto: o se programa, o la 1.0 sale sin fotos.
+2. Si la 1.0 espera a la prueba a ciegas del brazo (la primera: 65 min, con nueve fallos ya arreglados) y a corregir sus dos choques al plegarse.
+3. Si la 1.0 espera a alguna prueba física, o sale diciendo que nada se ha impreso ni montado, como dice hoy `status.md`.
+4. Publicarla: etiqueta, instalador en GitHub y anuncio. El instalador va sin firmar y Windows avisa.
+
+**Necesita su PC o cosas reales**
+1. Mirar en el navegador la fresadora nueva y comparar pantalla y datos. También la pantalla de fotos, si se programa. Una sesión de Claude Code en la nube puede mirar la interfaz, sin tarjeta gráfica.
+2. Instalar con el instalador a mano, con el aviso de Windows, en Windows 11 y, si se quiere prometer, en Windows 10.
+3. Imprimir una pieza pequeña y medirla con un calibre. Es la prueba física que más dudas quita.
+4. Repetir las gafas de natación desde sus fotos, si la 1.0 lleva fotos.
+
+**Compiladores recortados:** hecho y publicado. STM32 (`compiladores-stm32-1`), 27 MB en vez de 323. ESP32, S3, C3 y P4 (`compiladores-esp32-1`), de 143 a 174 MB en vez de 1,9 GB.
 
 ## Reconstruir objetos a partir de fotos (31-12-2026)
-Encargo del dueño en cuatro partes; cada una espera su visto bueno. La primera (piezas largas, `strand`) va en su propia rama; la segunda, materiales y acabados, está hecha.
-- [ ] Mirar los acabados en el visor con un navegador real, en claro y oscuro. *Sonnet.*
+Las cuatro partes están en `main`: piezas largas, materiales y acabados, conservar las piezas buenas, y espejo y fotos de referencia. Falta:
+- [ ] La pantalla de fotos (el boceto espera el visto bueno) y mirarla en un navegador real.
 - [ ] Datos sin fuente fiable: fricción de la silicona, el vidrio, el cuero y las telas (llevan un valor neutro, y lo dicen); módulo medido de la silicona (el que hay sale de su dureza); rigidez de las telas, Poisson del cuero y datos térmicos de los tres (vacíos).
-- [ ] Parte 3: conservar las piezas buenas de un conjunto cuando otras fallan, con todos los errores juntos.
-- [ ] Parte 4: pieza en espejo, foto de referencia, escala y fotos sin metadatos. Antes, un boceto de la interfaz.
 - [ ] Repetir las gafas de natación con el mismo modelo y comparar. Hacen falta las fotos del dueño y su permiso.
 
 ## Del análisis independiente (30-12-2026)
 Lo grave ya está arreglado. Falta, por orden de utilidad:
-- [ ] **Prueba final única:** mueve, revisa requisitos, resistencia, pandeo, montaje e impresión, y contesta «sí / no / no se pudo mirar».
-- [ ] **Muelles en las juntas** de `motion` (N/mm o N·m por grado, con precarga). Sin ellos no se prueban levas con seguidor, gatillos ni retornos.
+- [ ] Un filo de menos de 37° sí se sigue avisando como pared fina (la placa A del antebrazo del brazo metálico, 0,01 mm): ahí el plástico es fino de verdad, pero puede no importar. Decidir si pide un tamaño mínimo, como `must wall`.
+- [ ] Prueba final: que lamine de verdad si hay OrcaSlicer e impresora elegida; hoy mira solo la forma.
 - [ ] Calcular un mecanismo antes de dibujarlo: de «subir 2 kg 100 mm en 3 s» a motor, reducción y husillo.
-- [ ] ForgeDown: caras con nombre dentro de `hollow`, texto sobre cilindros, avisar si un corte sin `h` atraviesa otra pared, muelle de extremos planos y polea GT2 de perfil real.
+- [ ] ForgeDown: texto sobre cilindros, avisar si un corte sin `h` atraviesa otra pared, muelle de extremos planos y polea GT2 de perfil real.
 - [ ] El factor principal de una pieza impresa usa el límite de una probeta maciza; la pérdida entre capas va aparte.
 
 ## 2. Para cerrar esta etapa
@@ -58,7 +71,6 @@ Lo grave ya está arreglado. Falta, por orden de utilidad:
 
 ## 4. ForgeDown
 Detalle y límites en `docs/forgedown/hoja-de-ruta.md`.
-- [ ] Fotos de referencia: programar la pantalla cuando el dueño apruebe el boceto y mirarla en un navegador de verdad. Los comandos están hechos y con pruebas, pero sin pantalla la persona no puede dar el permiso, y la IA aún no ve ninguna foto.
 - [ ] Espejo de un subconjunto entero (hoy, pieza a pieza).
 - [ ] Reglas `must` de pared mínima y resistencia. *DeepSeek.*
 - [ ] Tornillo sinfín y cónicos en espiral. Los helicoidales, en espiga y cónicos rectos están hechos.
@@ -77,7 +89,7 @@ Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por unas 159 000 letras; la prueba avisa a las 165 000.
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por unas 167 900 letras y la prueba avisa a las 168 000: el próximo comando obliga a recortar antes.
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 

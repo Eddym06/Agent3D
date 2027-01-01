@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -43,7 +44,8 @@ def _n(v: float, digits: int) -> str:
 
 
 class Solid:
-    def __init__(self, mesh: MeshData) -> None:
+    def __init__(self, mesh: MeshData, whole: Solid | None = None) -> None:
+        """`whole`: la pieza de la que sale esta malla, si sus triángulos se partieron. Ella sabe dónde se juntan las caras."""
         self.faces = mesh.faces
         self.tri = mesh.positions[mesh.triangles].astype(float)
         cross = np.cross(self.tri[:, 1] - self.tri[:, 0], self.tri[:, 2] - self.tri[:, 0])
@@ -57,6 +59,25 @@ class Solid:
         v = np.einsum("ij,ij->i", self.tri[:, 0], np.cross(self.tri[:, 1], self.tri[:, 2])) / 6
         self.volume = float(v.sum())
         self.com = (self.tri.sum(axis=1) / 4 * v[:, None]).sum(axis=0) / (self.volume or 1)
+        self._whole, self._rims = whole, None
+
+    def rims(self) -> dict[tuple[int, int], np.ndarray]:
+        """Dónde se junta cada pareja de caras: los dos extremos de cada trozo de arista."""
+        if self._whole is not None:
+            return self._whole.rims()
+        if self._rims is None:
+            _, spot = np.unique(np.round(self.tri.reshape(-1, 3), 4), axis=0, return_inverse=True)
+            spot = spot.reshape(-1, 3)
+            ends = np.sort(np.concatenate([spot[:, [0, 1]], spot[:, [1, 2]], spot[:, [2, 0]]]), axis=1)
+            at = np.concatenate([self.tri[:, [0, 1]], self.tri[:, [1, 2]], self.tri[:, [2, 0]]])
+            order = np.lexsort((ends[:, 1], ends[:, 0]))
+            ends, at, face = ends[order], at[order], np.tile(self.face_of, 3)[order]
+            pair = np.flatnonzero((ends[1:] == ends[:-1]).all(axis=1) & (face[1:] != face[:-1]))
+            found: dict[tuple[int, int], list[np.ndarray]] = {}
+            for i in pair:
+                found.setdefault((int(min(face[i], face[i + 1])), int(max(face[i], face[i + 1]))), []).append(at[i])
+            self._rims = {k: np.array(v) for k, v in found.items()}
+        return self._rims
 
     def by_face(self, mask: np.ndarray) -> list[tuple[str, float]]:
         sums = np.bincount(self.face_of[mask], self.area[mask], minlength=len(self.faces))
@@ -119,8 +140,28 @@ def best_orientations(s: Solid, limit: float, layer: float, count: int = 3) -> l
     return sorted(out, key=lambda o: o["score"])[:count]
 
 
+SHARP = 0.8  # Coseno: dos caras que se juntan con más de 37° hacen un filo, no una pared
+
+
+def _sharp(s: Solid, p: np.ndarray, a: int, b: int, thick: float, cos: float) -> bool:
+    """¿Lo medido entre los triángulos `a` y `b` es el filo donde se juntan sus dos caras? Un avellanado o un bisel de 45° acaban siempre en cero ahí."""
+    one, two = int(s.face_of[a]), int(s.face_of[b])
+    ends = s.rims().get((min(one, two), max(one, two)))
+    if ends is None:
+        return False
+    start, along = ends[:, 0], ends[:, 1] - ends[:, 0]
+    t = np.clip(np.einsum("ij,ij->i", p - start, along) / np.maximum(np.einsum("ij,ij->i", along, along), 1e-18), 0, 1)
+    return bool(np.linalg.norm(start + t[:, None] * along - p, axis=1).min() < 1.5 * thick / math.sqrt(1 - cos * cos))
+
+
 def thickness(s: Solid, samples: int = 1500, seed: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """Espesor de pared en puntos repartidos por la superficie: (cara, espesor mm)."""
+    pick, _, _, thick = probe(s, samples, seed)
+    return s.face_of[pick], thick
+
+
+def probe(s: Solid, samples: int = 1500, seed: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(triángulo, el de enfrente, punto, espesor mm) de cada medida. Infinito donde no hay pared enfrente, y en los filos."""
     t = len(s.tri)
     n = int(min(samples, max(200, 5e7 / t)))
     rng = np.random.default_rng(seed)
@@ -137,7 +178,7 @@ def thickness(s: Solid, samples: int = 1500, seed: int = 1) -> tuple[np.ndarray,
     origin, a = origin - middle, s.tri[:, 0] - middle
     n, spin = np.cross(e1, e2), np.cross(origin, direction)
     far, left, right = np.einsum("ij,ij->i", a, n), np.cross(e2, a).T, np.cross(a, e1).T
-    result = np.full(len(pick), np.inf)
+    result, facing = np.full(len(pick), np.inf), np.full(len(pick), -1)
     chunk = max(1, int(2e6 // t))
     for i in range(0, len(pick), chunk):
         o, d, m = origin[i : i + chunk], direction[i : i + chunk], spin[i : i + chunk]
@@ -152,12 +193,19 @@ def thickness(s: Solid, samples: int = 1500, seed: int = 1) -> tuple[np.ndarray,
         ray, tri, det = ray[good], tri[good], det[good]
         dist = (np.einsum("ij,ij->i", o[ray], n[tri]) - far[tri]) / det
         good = dist > 1e-3
-        np.minimum.at(result, i + ray[good], dist[good])
-    return s.face_of[pick], result
+        ray, tri, dist = i + ray[good], tri[good], dist[good]
+        np.minimum.at(result, ray, dist)
+        nearest = dist == result[ray]
+        facing[ray[nearest]] = tri[nearest]
+    cos = np.einsum("ij,ij->i", direction, s.normal[facing])
+    for i in np.flatnonzero((facing >= 0) & (cos < SHARP)):
+        if _sharp(s, origin[i] + middle, pick[i], facing[i], result[i], cos[i]):
+            result[i] = np.inf
+    return pick, facing, origin + middle, result
 
 
 def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: float, limit: float,
-          bed: tuple[float, float, float]) -> dict[str, Any]:
+          bed: tuple[float, float, float], samples: int = 1500) -> dict[str, Any]:
     r = rotation(quat)
     m = pose_metrics(s, r, limit, layer)
     roofs = small_roofs(s, r, m["hanging"]) if m["overhang"] > 4 else 0.0
@@ -197,7 +245,7 @@ def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: f
         if slender > 8:
             warn("slender", "medium", f"Es {slender:.0f} veces más alta que su apoyo: puede oscilar.", fix="Usa borde o imprímela tumbada.")
 
-    face, thick = thickness(s)
+    face, thick = thickness(s, samples)
     finite = np.isfinite(thick)
     thinnest = float(thick[finite].min()) if finite.any() else None
     for low, high, level, text, fix in (
@@ -220,3 +268,10 @@ def check(s: Solid, quat: list[float], *, material: str, nozzle: float, layer: f
         "contact_mm2": round(m["contact"], 1), "overhang_mm2": round(left, 1), "needs_supports": left > 4, **({"small_holes_mm2": round(roofs, 1)} if roofs > 0 else {}),
         "min_thickness_mm": round(thinnest, 2) if thinnest is not None else None, "warping_risk": risk, "warnings": warnings,
     }
+
+
+def sure(s: Solid, finer: Callable[[], Solid], quat: list[float], **how: Any) -> dict[str, Any]:
+    """`check`, sin paredes finas inventadas: en una curva, la malla gruesa corta por dentro de la pared y la enseña más fina de lo que es. Lo que sale
+    demasiado fino se vuelve a medir con la malla fina antes de decirlo, en más puntos: los de antes caen en otro sitio, y una pared fina y pequeña no se puede perder."""
+    out = check(s, quat, **how)
+    return check(finer(), quat, **how, samples=6000) if any(w["code"] == "thin_wall" and w["level"] == "high" for w in out["warnings"]) else out

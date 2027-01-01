@@ -6,11 +6,11 @@ import math
 
 import numpy as np
 import pytest
-from build123d import Box, Cylinder, Pos, Rot
+from build123d import Box, Cylinder, Polyline, Pos, Rot, extrude, make_face
 
 from agent3d.core.geometry import MeshData
 from agent3d.core.models import Joint, Part, Pose
-from agent3d.plugins.verify.walls import thin_walls
+from agent3d.plugins.verify.walls import thin_walls, walls_of
 
 
 @pytest.fixture
@@ -110,6 +110,34 @@ def test_thin_floor_away_from_the_centre():
     assert least == pytest.approx(1.5, abs=1e-3) and len(walls) == 1
     x, y, _ = walls[0].point
     assert 33 < x < 47 and 13 < y < 27
+
+
+def _walls(shape, limit):
+    from agent3d.core.geometry import GeometryStore
+
+    store = GeometryStore()
+    return walls_of(store, store.add(shape, "x").id, limit)
+
+
+def test_the_edge_where_two_faces_meet_is_not_a_wall():
+    """Una cuña de 40° acaba en cero en su filo, y eso no es una pared. Un surco de 90° que casi atraviesa una chapa sí la deja fina, con el mismo ángulo entre caras."""
+    wedge = extrude(make_face(Polyline((0, 0), (40, 0), (0, 33.56), (0, 0))), 20)
+    walls, least = _walls(wedge, 0.8)
+    assert walls == [] and least > 0.8
+    walls, least = _walls(Box(60, 40, 4) - Pos(0, 0, 2) * Rot(0, 45, 0) * Box(5, 60, 5), 0.8)
+    assert walls and 0.46 < least < 0.7
+
+
+def test_a_curved_wall_measures_what_the_exact_shape_says():
+    """La malla va por cuerdas: este tubo de 1 mm salía de 0,94 y no cumplía un mínimo de 1."""
+    from agent3d.core.geometry import GeometryStore
+
+    tube, store = Cylinder(30, 60) - Cylinder(29, 60), GeometryStore()
+    assert thin_walls(store.mesh(store.add(tube, "t").id), 1)[1] < 0.97, "si la malla ya acierta, esta prueba no prueba nada"
+    walls, least = _walls(tube, 1)
+    assert walls == [] and least == pytest.approx(1, abs=1e-4)
+    walls, least = _walls(Box(60, 40, 10) - Pos(0, 14.5, 0) * Cylinder(5, 10), 0.8)  # Un agujero a medio milímetro del borde
+    assert walls and least == pytest.approx(0.5, abs=0.1)
 
 
 def test_report_travels_and_goes_stale(rt, run, add, verify, tmp_path):

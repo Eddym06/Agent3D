@@ -158,3 +158,53 @@ def test_a_real_arm_with_little_and_with_a_lot_of_weight(rt, run, add, final, ne
     out, by = final()
     assert by["strength"]["status"] == answer and by["requirements"]["status"] == answer, by["strength"]
     assert by["strength"]["rows"][0]["text"].startswith("Factor")
+
+
+PLATE = 'forgedown 1\npart "Placa" {\n  material petg\n  param grosor = 6 mm in 2..10\n  p = add box [40, 30, grosor] at [0, 0, 0]\n  must grosor >= 5 mm "que no se doble"\n}'
+
+
+def test_the_rules_of_the_design_count_too(rt, run, final):
+    """Antes contestaba que sí: el `must` del diseño solo lo miraba quien lo cambiaba."""
+    part = run("forge.create", source=PLATE)["part"]
+    run("checks.not_needed", section="strength", why="Es un adorno")
+    out, by = final()
+    assert out["answer"] == "yes" and "que no se doble" in by["requirements"]["text"]  # Lo que pide el diseño ya son requisitos escritos
+    run("forge.edit", part=part, params={"grosor": 4})
+    assert run("checks.list")["final"]["stale"]
+    run("checks.add", rule={"kind": "mass", "max_kg": 1})
+    out, by = final()
+    assert out["answer"] == "no" and by["requirements"]["status"] == "fail" and by["requirements"]["needs"] == "forge.edit"
+    assert "que no se doble" in by["requirements"]["text"] and "4 mm" in by["requirements"]["text"]
+
+
+def test_a_rule_that_changes_alone_makes_it_stale(run, final):
+    part = run("forge.create", source=PLATE)["part"]
+    final()
+    run("forge.edit", part=part, source=PLATE.replace(">= 5 mm", ">= 7 mm"))  # La forma es la misma
+    assert run("checks.list")["final"]["stale"] and final()[1]["requirements"]["status"] == "fail"
+
+
+def test_a_design_changed_elsewhere_or_half_built_is_not_a_yes(rt, run, final):
+    part = run("forge.create", source=PLATE)["part"]
+    other = rt.project.geometry.add(Box(40, 30, 3), "otra")
+
+    def swap(doc):
+        doc.geometries[other.id] = other
+        doc.parts[part].geometry = other.id
+
+    rt.edit("Cambiar la forma", swap)
+    row = final()[1]["requirements"]
+    assert row["status"] == "unknown" and "otro lado" in row["text"]
+
+
+def test_an_assembly_that_is_not_whole_is_a_no(run, final):
+    pair = ('forgedown 1\nassembly "Par" {\n  piece a "A" {\n    c = add box [20, 20, 5] at [0, 0, 0]\n    must volume <= 2500 mm3 "que pese poco"\n  }\n'
+            '  piece b "B" {\n    c = add box [20, 20, 5] at [0, 0, 0]\n    r = round 9 mm edges c.top\n  }\n  place a at [0, 0, 0]\n  place b at [60, 0, 0]\n}')
+    made = run("forge.create", source=pair)
+    assert made["incomplete"]
+    row = final()[1]["requirements"]
+    assert row["status"] == "fail" and "incompleto" in row["text"] and row["needs"] == "forge.edit"
+    run("forge.edit", part=made["parts"][0], edits=[{"old": "round 9 mm", "new": "round 1 mm"}])
+    row = final()[1]["requirements"]
+    assert row["status"] == "pass", row
+    assert "que pese poco" in row["text"] and row["rows"][0]["name"] == "Par"

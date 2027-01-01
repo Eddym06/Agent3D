@@ -20,6 +20,15 @@
 4. Si la pieza es de ForgeDown, `forge(do="fix")`: Agent3D busca el menor cambio de medidas que cumple todo, lo confirma y lo aplica. No tantees tú. Con `apply: false` solo lo propone. Si dice `not_found`, lee `moves` y cambia el diseño.
 5. Si no, propón el arreglo. Si llega otra versión del STEP, `import_file(do="step")` con `mode: "revise"` ([importar](importar.md)) y vuelve al paso 2.
 
+## Prueba final
+Antes de dar un diseño por terminado, `checks(do="final")`. Mira choques y paredes, movimiento, resistencia y pandeo, requisitos, montaje e impresión, y contesta una sola cosa: `answer` = `yes`, `no` o `unknown` (algo no se pudo mirar).
+1. Deja hecho antes lo que solo tú sabes: los requisitos, un estudio con sus cargas y el factor que se le pide, y los pasos de montaje.
+2. Arregla cada `fail` y completa cada `unknown`: `needs` dice con qué. Repite: lo que no cambió no se vuelve a calcular.
+3. En requisitos cuentan también las reglas `must`, `clear` y `reach` de ForgeDown y que el conjunto esté entero. Una rota se arregla en el diseño con `forge(do="edit")`, no aflojando la regla.
+4. Da a la persona `text` y el porqué de lo que no sea `pass`. Un `unknown` es «no se pudo mirar», no «sí».
+
+Si la persona dice que un apartado no hace falta (un adorno no lleva peso), `checks(do="not_needed")` con su motivo. Nunca lo quites tú para que salga que sí.
+
 ## Errores comunes
 - **Contar un `unknown` como cumplido.** Significa que no se midió, que caducó o que falta un dato.
 - **Bajar el listón o quitar el requisito porque falla.** Es decisión del usuario; si la toma, escribe el motivo con `checks(do="update")`.

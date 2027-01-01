@@ -80,8 +80,8 @@ def test_an_unchanged_part_is_not_checked_twice(rt, run, monkeypatch):
     from agent3d.plugins import print as plugin
 
     part = run("forge.create", source='forgedown 1\npart "P" {\n  param alto = 8 mm in 4..12 "Alto"\n  b = add box [30 mm, 20 mm, alto] at [0, 0, 0]\n}')["part"]
-    count, real = [], plugin.check
-    monkeypatch.setattr(plugin, "check", lambda *a, **k: count.append(1) or real(*a, **k))
+    count, real = [], plugin.reviewed
+    monkeypatch.setattr(plugin, "reviewed", lambda *a, **k: count.append(1) or real(*a, **k))
     look = lambda **k: rt.jobs.wait(run("print.check", **k).id, 60).result["parts"]  # noqa: E731
     first = look()
     assert look() == first and len(count) == 1
@@ -640,3 +640,19 @@ def test_the_roof_of_a_small_lying_hole_needs_no_support(rt, run):
     text = 'forgedown 1\npart "P" {\n  material petg\n  b = add box [30, 30, 20] at [0, 0, 0]\n  c = add box [10, 5, 3] at [19, 0, 17]\n}'
     pid = run("forge.create", source=text)["part"]
     assert rt.jobs.wait(run("print.check", parts=[pid], material="petg").id, 30).result["parts"][pid]["needs_supports"]
+
+
+def test_a_thin_wall_seen_only_by_a_coarse_mesh_is_measured_again(rt, run):
+    """Un aro de 0,5 mm: con la malla gruesa parece de menos de 0,3, más fino que la boquilla."""
+    geo = rt.project.geometry.add(Cylinder(40, 30) - Cylinder(39.5, 30), "aro")
+
+    def put(doc):
+        doc.geometries[geo.id] = geo
+        doc.parts["p_aro"] = Part(id="p_aro", name="Aro", geometry=geo.id, material="pla")
+
+    rt.edit("Añadir", put)
+    coarse = check(Solid(rt.project.geometry.mesh(geo.id, "draft")), UP, **ARGS)
+    assert coarse["min_thickness_mm"] < 0.38, "si la malla gruesa ya acierta, esta prueba no prueba nada"
+    seen = rt.jobs.wait(run("print.check").id, 60).result["parts"]["p_aro"]
+    assert 0.45 < seen["min_thickness_mm"] < 0.55
+    assert [w["level"] for w in seen["warnings"] if w["code"] == "thin_wall"] == ["medium"]
