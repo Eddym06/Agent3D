@@ -110,7 +110,7 @@ view = call("agent_look", view="iso")                  # view["images"][0] = {"m
 [`examples/api/agente_minimo.py`](examples/api/agente_minimo.py) es un agente entero sin dependencias. Sin configurar nada hace una demostración; con `MODEL_URL`, `MODEL_NAME` y `MODEL_KEY` usa tu modelo:
 
 ```powershell
-python examples\api\agente_minimo.py "Abre la prensa y dime qué choca al cerrarla"
+python examples\api\agente_minimo.py "Abre la prensa y dime si choca algo al cerrarla"
 ```
 
 Tu programa debe hacer dos cosas:

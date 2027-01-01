@@ -6,6 +6,7 @@ import pytest
 from build123d import Box, Cylinder
 
 from agent3d.core.models import Part, Pose
+from agent3d.core.runtime import REPO
 
 
 @pytest.fixture
@@ -144,3 +145,16 @@ def test_travel_is_clear_only_if_everything_moved(rt, add, run):
     assert look()["clear"] is True
     run("joints.delete", joints=[jid])
     assert look()["clear"] is None, "sin juntas no se ha recorrido nada"
+
+
+def test_the_vise_of_the_examples_closes_without_touching_anything(rt, run):
+    """Cerraba 8 mm antes de tiempo: la cabeza del husillo topaba con el soporte. Y la palanca bajaba de la mesa."""
+    run("project.open", path=str(REPO / "examples" / "prensa" / "prensa.a3d"))
+    out = rt.jobs.wait(run("parts.check_collisions", travel=True, contacts=False).id, 120)
+    assert out.status == "done", out.error
+    assert out.result["overlaps"] == 0 and out.result["travel"]["clear"] is True, out.result["travel"]
+    doc = rt.project.document
+    jaw, knob = doc.joints["j_jaw"], doc.parts["p_knob_1"].home.position
+    plates = doc.parts["p_plate_m"].home.position[0] - doc.parts["p_plate_f"].home.position[0] - 6
+    assert jaw.limits.lower == -plates, "cierra del todo"
+    assert knob[2] - abs(knob[1]) - 7 > 0, "la palanca da la vuelta sin tocar la mesa"

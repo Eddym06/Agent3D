@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ from agent3d.core.runtime import REPO
 from agent3d.plugins.steps.bom import safe, stem
 from agent3d.plugins.steps.trajectory import pose_at
 
+SAMPLE = Path(__file__).parents[1] / "data" / "prensa" / "prensa.a3d"
 PARITY = REPO / "frontend" / "src" / "plugins" / "steps" / "parity.json"
 
 
@@ -205,7 +207,7 @@ def test_screw_motion(rt, prensa):
 
 @pytest.mark.parametrize("sample", ["prensa", "biela"])
 def test_parity_with_the_interface(rt, run, sample):
-    run("project.open", path=str(REPO / "examples" / sample / f"{sample}.a3d"))
+    run("project.open", path=str(SAMPLE if sample == "prensa" else REPO / "examples" / sample / f"{sample}.a3d"))
     doc = rt.project.document
     doc.steps[0].path = [Pose(position=(0, 0, 80)), Pose(position=(30, 0, 20), quat=(0, 0.6, 0, 0.8)), Pose()]
     cases = []
