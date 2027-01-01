@@ -6349,5 +6349,11 @@
 "Créalo con joints.clutch; los que hay están en joints.list.": "Create it with joints.clutch; the existing ones are in joints.list.",
 "El cambio mira juntas de giro.": "Shifting looks at revolute joints.",
 "`down` tiene que ser menor que el `up` de la marcha anterior.": "`down` must be lower than the `up` of the previous gear.",
-"La caja cambió de sentido {0} veces, subiendo y bajando de marcha: separa más `up` y `down`, o dale más par o tiempo.": "The gearbox reversed direction {0} times, shifting up and down: move `up` and `down` further apart, or give it more torque or time."
+"La caja cambió de sentido {0} veces, subiendo y bajando de marcha: separa más `up` y `down`, o dale más par o tiempo.": "The gearbox reversed direction {0} times, shifting up and down: move `up` and `down` further apart, or give it more torque or time.",
+"Escribe {0} {1} {2} {3} …, o ponle a la medida otro nombre, como {4}_eje.": "Write {0} {1} {2} {3} …, or give the dimension another name, such as {4}_eje.",
+"El lado hacia el que empuja lo dice «rest».": "The side it pushes towards is given by “rest”.",
+"falta el valor de «rest».": "the value of “rest” is missing.",
+"el fondo. Cada una, como la de fuera": "the bottom. Each one, like the outer one",
+"todas las caras de dentro": "all the inner faces",
+"Quítalo, o usa una bisagra o un deslizamiento.": "Remove it, or use a hinge or a slider."
 }
