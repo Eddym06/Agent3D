@@ -117,7 +117,7 @@ def items(doc: Document) -> dict[str, dict[str, Any]]:
 
 
 def _save(doc: Document, every: dict[str, dict[str, Any]]) -> None:
-    doc.ext["checks"] = {"items": {k: {"name": v["name"], "why": v["why"], "author": v["author"], "rule": v["rule"].model_dump(mode="json")} for k, v in every.items()}}
+    doc.ext["checks"] = {**doc.ext.get("checks", {}), "items": {k: {"name": v["name"], "why": v["why"], "author": v["author"], "rule": v["rule"].model_dump(mode="json")} for k, v in every.items()}}
 
 
 def _mm(v: float) -> str:
@@ -307,7 +307,9 @@ def report(ctx: Context, doc: Document | None = None) -> dict[str, Any]:
             else:
                 row |= old["answer"]
         out.append(row)
-    return {"checks": out, "counts": {s: sum(r["status"] == s for r in out) for s in ("pass", "fail", "unknown")},
+    from .final import last
+
+    return {"checks": out, "final": last(ctx, doc), "counts": {s: sum(r["status"] == s for r in out) for s in ("pass", "fail", "unknown")},
             "note": "Cumplir estos requisitos no demuestra que el diseño sea seguro: solo se miró lo que está escrito aquí."}
 
 
@@ -439,3 +441,6 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
     app.publish_project(ctx.actor)
     ctx.emit("checks.finished", {"counts": out["counts"]})
     return {**out, "measured": len(fresh)}
+
+
+from . import final  # noqa: E402, F401  Usa lo de arriba y registra la prueba final

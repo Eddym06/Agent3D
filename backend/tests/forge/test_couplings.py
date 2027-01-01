@@ -469,7 +469,7 @@ def test_rack_pinion_gripper_opens_both_sides_at_once():
 
 def test_the_coupled_help_topic_exists_and_is_named():
     text = helping.overview()
-    assert "tema coupled" in text and len(text) < 10_000
+    assert "tema coupled" in text and len(text) < 12_000
     assert "motor torque" in helping.topic("coupled") and "couple" in helping.topic("coupled")
 
 

@@ -120,3 +120,22 @@ def test_a_spring_that_cannot_be(joint):
     with pytest.raises(A3DError) as e:
         engine.make(CART.format(joint=joint))
     assert e.value.hint
+
+
+def test_a_spring_or_motor_erased_from_the_design_leaves_the_joint_but_one_put_by_hand_stays(rt, run):
+    motor = "motor force 20 N speed 30 mm/s "
+    out = run("forge.create", source=CART.format(joint=SLIDE + motor + "spring 0.5 N/mm rest -8 mm"))
+    joint = lambda: next(iter(rt.project.document.joints.values()))  # noqa: E731
+    assert joint().spring and joint().motor
+    run("forge.edit", part=out["parts"][0], source=CART.format(joint=SLIDE))
+    assert joint().spring is None and joint().motor is None
+    run("joints.update", joint=joint().id, spring={"stiffness": 2})
+    run("forge.edit", part=out["parts"][0], source=CART.format(joint=SLIDE.replace("10 mm ", "12 mm ")))
+    assert joint().limits.upper == 12 and joint().spring.stiffness == 2
+
+
+@pytest.mark.parametrize(("printer", "warns"), [("Bambu Lab A1 0.2 nozzle", False), ("Bambu Lab A1 0.4 nozzle", False), ("Bambu Lab A1 0.6 nozzle", True)])
+def test_the_warning_follows_the_nozzle_of_the_printer(rt, run, printer, warns):
+    rt.edit("Impresora", lambda doc: doc.ext.update(print={"recipe": {"printer": printer}}))
+    bad = thin(run("forge.create", source=part(BOX, "h = hollow 1 mm open c.top"), preview=True))
+    assert bool(bad) == warns and (not warns or "1,2 mm" in bad[0] and "0,6" in bad[0])

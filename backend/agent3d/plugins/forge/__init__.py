@@ -25,6 +25,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from ..motion.kinematics import matrix_pose
+from ..print import slicing
 from . import advice, assemblies, builders, engine, follow, margins, reroute, syntax, unfinished
 from .clay import meshbody
 from .evaluate import Wrong, close
@@ -157,7 +158,7 @@ def _store(ctx: Context, body: engine.Body, name: str) -> Geometry:
 
 
 def _thin(ctx: Context, r: engine.Result | engine.AssemblyResult) -> list[str]:
-    return advice.walls(r, lambda name: _material(ctx.doc, name) if name else None)
+    return advice.walls(r, lambda name: _material(ctx.doc, name) if name else None, slicing.nozzle(ctx)[0])
 
 
 def _told(ctx: Context, r: engine.Result, g: Geometry) -> dict[str, Any]:

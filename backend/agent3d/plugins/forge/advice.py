@@ -24,12 +24,11 @@ NEAR = 0.6  # mm entre una cara que gira y el rodamiento: más cerca, puede lleg
 TRY = 10.0  # N con los que se prueba un diente
 
 
-THIN = 0.8  # mm: dos líneas de una boquilla de 0,4
 PATIENCE = 4.0  # s midiendo paredes en una llamada: con cientos de formas distintas, el resto se dice
 
 
-def walls(r: engine.Result | engine.AssemblyResult, material: Callable[[str], str | None]) -> list[str]:
-    """Aviso de cada pieza que se imprime con una pared más fina que dos líneas. Con una regla `must wall`, manda la regla."""
+def walls(r: engine.Result | engine.AssemblyResult, material: Callable[[str], str | None], nozzle: float = 0.4) -> list[str]:
+    """Aviso de cada pieza que se imprime con una pared más fina que dos líneas de la boquilla. Con una regla `must wall`, manda la regla."""
     pieces = r.pieces if isinstance(r, engine.AssemblyResult) else [r]
     ruled = lambda checks: any(re.search(r"\bwall\b", str(c.get("rule", ""))) for c in checks)  # noqa: E731
     if ruled(r.checks):
@@ -48,12 +47,12 @@ def walls(r: engine.Result | engine.AssemblyResult, material: Callable[[str], st
             late.append(name)
             continue
         found = engine.wall_of(p.body)
-        thin[id(p.body.shape)] = [found if found and found[0] < THIN - 0.01 else None, [name]]
-    out = []
+        thin[id(p.body.shape)] = [found if found and found[0] < 2 * nozzle - 0.01 else None, [name]]
+    out, mm = [], lambda v: f"{v:.2g}".replace(".", ",")
     for found, names in thin.values():
         if found:
             spot = ", ".join(f"{round(float(v), 1) + 0.0:g}" for v in found[1])
-            out.append(f"{', '.join(f'«{n}»' for n in names[:6])}: pared de {f'{found[0]:.2g}'.replace('.', ',')} mm cerca de [{spot}] mm de la pieza. Impresa pide 0,8 mm, dos líneas de una boquilla de 0,4. "
+            out.append(f"{', '.join(f'«{n}»' for n in names[:6])}: pared de {mm(found[0])} mm cerca de [{spot}] mm de la pieza. Impresa pide {mm(2 * nozzle)} mm, dos líneas de una boquilla de {mm(nozzle)}. "
                        "Engrósala; si es a propósito, dilo con una regla must wall en su pieza.")
     if late:
         out.append(f"No dio tiempo a medir las paredes de {len(late)} piezas: compruébalas con verify.run.")

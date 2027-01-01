@@ -17,6 +17,7 @@ from ...core.materials import PRINTED, family
 from ...core.models import Document, Part
 from ..assembly.collisions import CheckParams, check_collisions, deflection
 from ..assembly.select import PartsParams
+from ..print import slicing
 from ..print.check import rotation
 from .gaps import Shapes, between
 from .walls import thin_walls
@@ -31,7 +32,7 @@ NOTE = ("Comprobación geométrica con las piezas quietas donde están ahora. No
 
 class RunParams(PartsParams):
     min_clearance: float = Field(0.2, ge=0, le=10, description="mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas")
-    min_wall: float | None = Field(None, gt=0, le=50, description="mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás")
+    min_wall: float | None = Field(None, gt=0, le=50, description="mm. Vacío = dos líneas de la boquilla de tu impresora en piezas impresas (0,8 con una de 0,4) y 0,5 en las demás")
     tolerance: float = Field(0.05, ge=0, le=10, description="mm. Meterse menos que esto se toma como contacto, no como interferencia")
     include_hidden: bool = Field(False, description="Incluir las piezas ocultas")
 
@@ -69,6 +70,8 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
     if not ids:
         raise A3DError("nothing_visible", "No hay piezas que verificar.", hint="Importa un STEP o muestra las piezas.")
     started = time.monotonic()
+    nozzle = slicing.nozzle(ctx)[0]
+    lines = round(2 * nozzle, 3)
     findings: list[dict[str, Any]] = []
     names = {x: doc.parts[x].name for x in doc.parts}
     # 1. Piezas que se cruzan o casi: la búsqueda y la medida son las de «Buscar choques».
@@ -131,7 +134,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
         if not geo.closed or geo.volume <= 0:
             skipped.append({"part": pid, "name": part.name, "reason": "No es un sólido cerrado: no se puede medir el espesor."})
             continue
-        limit = p.min_wall or (0.8 if printed(doc, part) else 0.5)
+        limit = p.min_wall or (lines if printed(doc, part) else 0.5)
         key = f"{geo.id}/{limit}"
         if key not in measured:
             measured[key] = thin_walls(ctx.geometry.mesh(geo.id), limit)
@@ -144,7 +147,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
                              "faces": [{"part": pid, "face": f} for f in w.faces[:20]], "point": (r @ w.point + at).tolist(), "value": round(w.thickness, 3), "limit": limit,
                              "accuracy": round(deflection(geo, "normal"), 4), "joined": False,
                              "message": f"«{part.name}» tiene una pared de {_mm(w.thickness)} mm.",
-                             "fix": f"Engrósala a {_mm(limit)} mm o más" + (", que son dos líneas de una boquilla de 0,4 mm." if printed(doc, part) and not p.min_wall else ".")})
+                             "fix": f"Engrósala a {_mm(limit)} mm o más" + (f", que son dos líneas de una boquilla de {_mm(nozzle)} mm." if printed(doc, part) and not p.min_wall else ".")})
     order = {"high": 0, "medium": 1, "low": 2}
     kinds = {"interference": 0, "clearance": 1, "thin_wall": 2}
     findings.sort(key=lambda f: (order[f["level"]], kinds[f["kind"]], f["value"] if f["kind"] != "interference" else -(f["value"] or math.inf)))
@@ -153,7 +156,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
         f["like"] = _id("like", f["kind"], f["level"], f["value"], sorted(doc.parts[x].geometry for x in f["parts"]))
         f["point"] = [round(float(v), 4) for v in f["point"]]
     report = {"created": time.time(), "design": design_key(doc, ids), "checked": ids,
-              "limits": {"min_clearance": p.min_clearance, "min_wall": p.min_wall, "min_wall_printed": 0.8, "min_wall_other": 0.5, "tolerance": p.tolerance},
+              "limits": {"min_clearance": p.min_clearance, "min_wall": p.min_wall, "min_wall_printed": lines, "nozzle": nozzle, "min_wall_other": 0.5, "tolerance": p.tolerance},
               "counts": {k: sum(f["kind"] == k for f in findings) for k in kinds}, "findings": findings, "skipped": skipped, "thinnest": thinnest, "note": NOTE,
               "seconds": round(time.monotonic() - started, 1)}
     project = ctx.app.project

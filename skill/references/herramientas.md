@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 293 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 295 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -2579,7 +2579,7 @@ Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` m
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
 - `min_clearance` (número; de 0 a 10; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas
-- `min_wall` (número; de 0 a 50): mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás
+- `min_wall` (número; de 0 a 50): mm. Vacío = dos líneas de la boquilla de tu impresora en piezas impresas (0,8 con una de 0,4) y 0,5 en las demás
 - `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Meterse menos que esto se toma como contacto, no como interferencia
 - `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
 
@@ -2602,11 +2602,32 @@ Escribe algo que el diseño tiene que cumplir. Queda guardado con el proyecto y 
 `checks({"do": "add", "rule": {"kind": "clearance", "a": "p_1a2b3c4d", "b": "p_5e6f7a8b", "min_mm": 0.3}})`  
 `checks({"do": "add", "rule": {"kind": "strength", "study": "st_1a2b3c4d", "min_factor": 3, "max_move_mm": 0.5}})`  
 
+### checks(do="final")
+*Prueba final* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Dice si el diseño está listo: `answer` yes, no o unknown (algo no se pudo mirar; no es un sí: di qué falta). Junta choques, movimiento, resistencia, requisitos, montaje e impresión. Hazla al terminar; `needs` es el comando que resuelve lo que falta.
+
+- `calculate` (sí/no; por defecto `true`): false = no calcula la resistencia que falte, que puede tardar minutos
+
+`checks({"do": "final"})`  
+`checks({"do": "final", "calculate": false})`  
+
 ### checks(do="list")
 *Leer los requisitos* · consulta
 
 Requisitos del diseño con su estado: pass (se cumple), fail (no) o unknown (sin medir, desfasado o no se puede saber). `text` dice lo medido y `needs` qué comando falta para saberlo. Un unknown nunca se cuenta como cumplido.
 
+
+### checks(do="not_needed")
+*Quitar un apartado de la prueba final* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Quita de la prueba final un apartado que este diseño no necesita. Solo si lo dice la persona, nunca para que salga que sí.
+
+- `section`* (`geometry` / `movement` / `strength` / `requirements` / `assembly` / `print`): Apartado de la prueba final
+- `why` (texto): Por qué. null = volver a mirarlo
+
+`checks({"do": "not_needed", "section": "strength", "why": "Es un adorno, no lleva peso"})`  
+`checks({"do": "not_needed", "section": "strength"})`  
 
 ### checks(do="remove")
 *Quitar un requisito* · modifica el proyecto; se deshace con project_history(do="undo")

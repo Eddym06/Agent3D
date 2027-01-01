@@ -41,7 +41,7 @@ Los términos van separados por espacios. Un nombre de campo toma el término si
 ranura = cut slot length 20 mm width 5 mm on tapa.top at [0, 10 mm] turn 90 deg when largo > 30 mm
 ```
 
-**Paredes.** `must wall >= 1.2 mm "motivo"` mide la pared más fina de la pieza. Sale de unas 800 muestras de la superficie, así que es una comprobación aproximada: una zona de menos de 15 mm² (un 2 % en piezas pequeñas) no cuenta, para no avisar por un pico de una letra; `verify.run` sí las busca. Sin esa regla, `forge.create` y `forge.edit` avisan solos si una pieza que se imprime tiene una pared de menos de 0,8 mm.
+**Paredes.** `must wall >= 1.2 mm "motivo"` mide la pared más fina de la pieza. Sale de unas 800 muestras de la superficie, así que es una comprobación aproximada: una zona de menos de 15 mm² (un 2 % en piezas pequeñas) no cuenta, para no avisar por un pico de una letra; `verify.run` sí las busca. Sin esa regla, `forge.create` y `forge.edit` avisan solos si una pieza que se imprime tiene una pared de menos de dos líneas de la boquilla de tu impresora (0,8 mm con una de 0,4, que es la que se supone si no hay impresora elegida).
 
 Un signo con espacio delante y sin espacio detrás empieza otro término: `by -2 mm` es un valor negativo. Dentro de paréntesis, corchetes, `param`, `let` y `must` es siempre una resta.
 
@@ -455,7 +455,7 @@ se usa dentro de otro como un bloque con `use nombre = conjunto [medida valor �
 
 **Motor.** Una unión móvil puede llevar un motor como dato: `motor torque 2 Nm speed 60 deg/s` en un giro o una `cylindrical`, y `motor force 20 N speed 30 mm/s` en un `slider`. El par (N·m) o la fuerza (N) es el máximo y la velocidad lleva su unidad. Una rótula no admite motor. Se guarda en la junta del proyecto y en `JointOut.motor`.
 
-**Muelle.** Una unión móvil puede llevar un muelle: `spring 0.5 N/mm rest -8 mm` en un `slider` y `spring 0.01 Nm/deg rest -20 deg` en un giro o una `cylindrical`. Empuja hacia `rest`, la posición donde no hace fuerza (sin él, la de montaje). La precarga sale de poner `rest` más allá del tope: con `limits 0 mm to 10 mm`, ese muelle ya empuja con 4 N en reposo y con 9 N al fondo. Actúa en la simulación, en vivo y en `joints.hold`. Es lineal y no tiene masa ni forma: la pieza del muelle, si se quiere ver, se dibuja con `coil`. Como el motor, al borrarlo del texto se queda en la junta: se quita con `joints.update` y `spring: null`.
+**Muelle.** Una unión móvil puede llevar un muelle: `spring 0.5 N/mm rest -8 mm` en un `slider` y `spring 0.01 Nm/deg rest -20 deg` en un giro o una `cylindrical`. Empuja hacia `rest`, la posición donde no hace fuerza (sin él, la de montaje). La precarga sale de poner `rest` más allá del tope: con `limits 0 mm to 10 mm`, ese muelle ya empuja con 4 N en reposo y con 9 N al fondo. Actúa en la simulación, en vivo y en `joints.hold`. Es lineal y no tiene masa ni forma: la pieza del muelle, si se quiere ver, se dibuja con `coil`. Al borrarlo del texto se quita de la junta, igual que el motor; el que se puso a mano, sin estar en el texto, se conserva.
 
 **Acoplar uniones, colocar engranes ya engranados.**
 ```

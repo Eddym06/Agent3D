@@ -2908,7 +2908,6 @@
   },
   "Spring": {
    "additionalProperties": false,
-   "description": "Un muelle en la junta: empuja hacia `rest` con tanta más fuerza cuanto más lejos está.",
    "properties": {
     "rest": {
      "default": 0.0,

@@ -2,6 +2,11 @@ import type { Locale, Messages } from "../../core/i18n";
 
 export const messages: Record<Locale, Messages> = {
   es: {
+    "checks.final": "Prueba final", "checks.final.run": "Probar todo", "checks.final.again": "Repetir", "checks.final.running": "Probando", "checks.final.hint": "Mira choques, movimiento, resistencia, requisitos, montaje e impresión, y contesta si está listo. Puede tardar minutos.",
+    "checks.final.yes": "Sí: pasa todo lo que se miró", "checks.final.no": "No está listo", "checks.final.unknown": "No se pudo mirar todo", "checks.final.stale": "El diseño cambió después: repítela.",
+    "checks.final.skip": "No hace falta", "checks.final.waive": "No hace falta aquí", "checks.final.back": "Volver a mirarlo", "checks.final.why": "Por qué no hace falta",
+    "checks.final.note": "Son comprobaciones aproximadas, no una certificación. No mira electrónica, calor ni golpes. Antes de fiarte, haz la pieza y pruébala.",
+    "checks.section.geometry": "Choques y paredes", "checks.section.movement": "Movimiento", "checks.section.strength": "Resistencia y pandeo", "checks.section.requirements": "Requisitos", "checks.section.assembly": "Montaje", "checks.section.print": "Impresión",
     "checks.title": "Requisitos", "checks.run": "Comprobar requisitos", "checks.again": "Comprobar", "checks.running": "Comprobando", "checks.add": "Añadir requisito", "checks.save": "Añadir", "checks.remove": "Quitar requisito",
     "checks.empty": "Escribe qué tiene que cumplir", "checks.emptyHint": "Decídelo antes de calcular. Se guarda con el proyecto y se vuelve a mirar tras cada cambio.",
     "checks.sum": "{pass} se cumplen, {fail} no y {unknown} por saber", "checks.note": "Solo se mira lo escrito aquí: cumplirlo no demuestra que el diseño sea seguro.",
@@ -15,6 +20,11 @@ export const messages: Record<Locale, Messages> = {
     "checks.parts": "{n} piezas", "checks.there": "Mover hasta el choque", "checks.stale": "Los datos son de antes del último cambio.", "checks.noClashHint": "Lleva cada junta de tope a tope y busca piezas que se metan en otras.",
   },
   en: {
+    "checks.final": "Final test", "checks.final.run": "Test everything", "checks.final.again": "Repeat", "checks.final.running": "Testing", "checks.final.hint": "Looks at clashes, movement, strength, requirements, assembly and printing, and says whether it is ready. It can take minutes.",
+    "checks.final.yes": "Yes: everything looked at passes", "checks.final.no": "It is not ready", "checks.final.unknown": "Not everything could be looked at", "checks.final.stale": "The design changed since: repeat it.",
+    "checks.final.skip": "Not needed", "checks.final.waive": "Not needed here", "checks.final.back": "Look at it again", "checks.final.why": "Why it is not needed",
+    "checks.final.note": "These are approximate checks, not a certification. Electronics, heat and impacts are not looked at. Before trusting it, make the part and test it.",
+    "checks.section.geometry": "Clashes and walls", "checks.section.movement": "Movement", "checks.section.strength": "Strength and buckling", "checks.section.requirements": "Requirements", "checks.section.assembly": "Assembly", "checks.section.print": "Printing",
     "checks.title": "Requirements", "checks.run": "Check requirements", "checks.again": "Check", "checks.running": "Checking", "checks.add": "Add requirement", "checks.save": "Add", "checks.remove": "Remove requirement",
     "checks.empty": "Write what it has to meet", "checks.emptyHint": "Decide it before calculating. It is saved with the project and looked at again after every change.",
     "checks.sum": "{pass} met, {fail} not met and {unknown} unknown", "checks.note": "Only what is written here is checked: meeting it does not prove that the design is safe.",

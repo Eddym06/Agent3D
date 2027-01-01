@@ -459,9 +459,6 @@ export interface Motor {
    */
   target: number;
 }
-/**
- * Un muelle en la junta: empuja hacia `rest` con tanta más fuerza cuanto más lejos está.
- */
 export interface Spring {
   /**
    * Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N
