@@ -21,6 +21,14 @@
 4. Si la pieza es de ForgeDown, `forge(do="fix")`: Agent3D busca el menor cambio de medidas que cumple todo, lo confirma y lo aplica. No tantees tú. Con `apply: false` solo lo propone. Si dice `not_found`, lee `moves` y cambia el diseño.
 5. Si no, propón el arreglo. Si llega otra versión del STEP, `import_file(do="step")` con `mode: "revise"` ([importar](importar.md)) y vuelve al paso 2.
 
+## Errores comunes
+- **Contar un `unknown` como cumplido.** Significa que no se midió, que caducó o que falta un dato.
+- **Bajar el listón o quitar el requisito porque falla.** Es decisión del usuario; si la toma, escribe el motivo con `checks(do="update")`.
+- **Inventar un número.** Si el usuario no lo dio, propón uno, di de dónde sale y espera a que lo acepte.
+- **Creer que `no_clash` lo mira todo:** mueve las juntas una a una, en 17 posiciones cada una y sin fuerzas. No prueba dos juntas en marcha a la vez.
+- **Cambiar el movimiento para que salga.** `checks(do="update")` sin `run` conserva el que había. Uno más suave es otra prueba: díselo al usuario.
+- **Decir «cumple, así que es seguro».** Solo se miró lo que está escrito.
+
 ## Que haga su trabajo
 Un mecanismo bonito que no hace lo suyo es el fallo más corriente. Si algo se mueve, escribe qué tiene que conseguir antes de probarlo.
 
@@ -38,14 +46,6 @@ Un mecanismo bonito que no hace lo suyo es el fallo más corriente. Si algo se m
 5. En un `fail`, `expect` da lo medido, cuándo y en qué vuelta, y `run` es la simulación para verla con `motion_results(do="playback")`. Arregla el diseño, no la condición.
 
 Entre piezas unidas por una junta no se calcula el apriete. Un pico más corto que un fotograma puede escaparse a un mínimo; contra un máximo sí se vigila el mayor de cada junta.
-
-## Errores comunes
-- **Contar un `unknown` como cumplido.** Significa que no se midió, que caducó o que falta un dato.
-- **Bajar el listón o quitar el requisito porque falla.** Es decisión del usuario; si la toma, escribe el motivo con `checks(do="update")`.
-- **Inventar un número.** Si el usuario no lo dio, propón uno, di de dónde sale y espera a que lo acepte.
-- **Creer que `no_clash` lo mira todo:** mueve las juntas una a una, en 17 posiciones cada una y sin fuerzas. No prueba dos juntas en marcha a la vez.
-- **Cambiar el movimiento para que salga.** `checks(do="update")` sin `run` conserva el que había. Uno más suave es otra prueba: díselo al usuario.
-- **Decir «cumple, así que es seguro».** Solo se miró lo que está escrito.
 
 ## Comprobar
 `checks(do="list")` sin `unknown`, y cada `fail` contado al usuario con su propuesta.
