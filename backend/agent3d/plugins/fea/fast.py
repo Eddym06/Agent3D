@@ -24,7 +24,8 @@ EDGES = np.array([(0, 1), (1, 2), (0, 2), (0, 3), (1, 3), (2, 3)])  # Nodos 4 a 
 _A, _B = 0.5854101966249685, 0.1381966011250105
 GAUSS = np.array([[_B, _B, _B], [_A, _B, _B], [_B, _A, _B], [_B, _B, _A]])  # Un punto cerca de cada vértice, en el mismo orden
 TOLERANCE, ROUNDS, BATCH = 1e-7, 400, 60_000
-THREADS = max(1, min(8, (os.cpu_count() or 2) // 2))
+_CORES = os.cpu_count() or 2
+THREADS = max(1, min(8, max(_CORES // 2, min(4, _CORES - 1))))  # Siempre queda al menos uno libre para la ventana
 _pool = ThreadPoolExecutor(THREADS, thread_name_prefix="fea")
 
 

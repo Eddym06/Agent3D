@@ -28,7 +28,7 @@ from ..fits import stack
 from ..motion.kinematics import DOFS
 from ..motion.mjc import part_mass
 from ..verify.gaps import Shapes, between
-from ..verify.walls import thin_walls
+from ..verify.walls import walls_of
 from .sweep import walk
 
 KEY = "checks/informe.json"
@@ -236,7 +236,7 @@ def slow(ctx: Context, doc: Document, rule: Any, tick: Any) -> Answer:
         geo = doc.geometries[doc.parts[rule.part].geometry]
         if not geo.closed or geo.volume <= 0:
             return _answer("unknown", "No es un sólido cerrado: no se puede medir la pared.")
-        _, least = thin_walls(store.mesh(geo.id), rule.min_mm)
+        _, least = walls_of(store, geo.id, rule.min_mm)
         if least is None:
             return _answer("unknown", "No se pudo medir el espesor.")
         return _answer("pass" if least >= rule.min_mm - 1e-3 else "fail", f"La pared más fina mide {_mm(least)} mm.", value=round(least, 3), limit=rule.min_mm, unit="mm", parts=[rule.part])

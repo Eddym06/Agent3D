@@ -36,16 +36,16 @@ def _nodes(path: Path) -> int:
 
 
 def run_calculix(ccx: Path, stem: str, work: Path, job: Any, share: tuple[float, float], label: str,
-                 *, failure: str, hint: str) -> tuple[int, str, bool]:
+                 *, failure: str, hint: str, threads: int | None = None) -> tuple[int, str, bool]:
     """Lanza CalculiX sobre `<stem>.inp` y limpia sus salidas viejas. Devuelve (código, registro, terminó bien)."""
-    threads = str(max(1, min(8, (os.cpu_count() or 2) // 2)))
+    many = str(threads or max(1, min(8, (os.cpu_count() or 2) // 2)))
     low, high = share
     job.progress(low, label)
     for old in ("frd", "dat", "sta", "cvg", "12d"):
         (work / f"{stem}.{old}").unlink(missing_ok=True)
     with memory.room(solver.needs(_nodes(work / f"{stem}.inp")), job, kind="calculix modos"):
         code, log = job.run_process([str(ccx), "-i", stem], cwd=work, timeout=7200, on_line=lambda _: job.check(),
-                                    env={"OMP_NUM_THREADS": threads, "CCX_NPROC_STIFFNESS": threads, "CCX_NPROC_RESULTS": threads})
+                                    env={"OMP_NUM_THREADS": many, "CCX_NPROC_STIFFNESS": many, "CCX_NPROC_RESULTS": many})
     errors = [m.strip() for m in re.findall(r"\*ERROR[^\n]*\n?[^\n]*", log)]
     done = "Job finished" in log and not errors and code == 0
     if not done:

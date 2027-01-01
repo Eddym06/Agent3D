@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-from ...core.geometry import MeshData
+from ...core import remember
+from ...core.geometry import GeometryStore, MeshData
 from ..print.check import Solid, thickness
 
 
@@ -121,3 +123,11 @@ def thin_walls(mesh: MeshData, limit: float, samples: int = 1500) -> tuple[list[
     return sorted(out, key=lambda w: w.thickness), thinnest
 
 
+def walls_of(store: GeometryStore, gid: str, limit: float) -> tuple[list[Wall], float | None]:
+    """`thin_walls` de una forma, sin repetirlo mientras no cambie."""
+    def make() -> list[Any]:
+        found, least = thin_walls(store.mesh(gid), limit)
+        return [[[w.faces, w.thickness, w.point.tolist()] for w in found], least]
+
+    found, least = remember.recall("paredes", (remember.mark(store, gid), float(limit)), make)
+    return [Wall(faces, t, np.array(p)) for faces, t, p in found], least

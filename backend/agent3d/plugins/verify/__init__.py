@@ -20,7 +20,7 @@ from ..assembly.select import PartsParams
 from ..print import slicing
 from ..print.check import rotation
 from .gaps import Shapes, between
-from .walls import thin_walls
+from .walls import walls_of
 
 KEY = "verify/informe.json"
 SEVERAL = 4  # Con más huecos que estos entre las mismas dos piezas (los dientes de una rueda) sale uno solo, el menor
@@ -137,7 +137,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
         limit = p.min_wall or (lines if printed(doc, part) else 0.5)
         key = f"{geo.id}/{limit}"
         if key not in measured:
-            measured[key] = thin_walls(ctx.geometry.mesh(geo.id), limit)
+            measured[key] = walls_of(ctx.geometry, geo.id, limit)
         walls, least = measured[key]
         if least is not None:
             thinnest[pid] = round(least, 3)

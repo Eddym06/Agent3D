@@ -10,6 +10,7 @@ import numpy as np
 from manifold3d import Manifold, ManifoldError, Mesh
 from pydantic import Field
 
+from ...core import remember
 from ...core.bus import Context, command
 from ...core.errors import A3DError
 from ...core.geometry import QUALITY, MeshData
@@ -183,6 +184,13 @@ class Checker:
         return max(float(d), 0.0), ((np.array(near.nearest_points[0]) + np.array(near.nearest_points[1])) / 2).tolist()
 
     def pair(self, a: str, b: str, tolerance: float) -> dict[str, Any] | None:
+        """Cómo están esas dos piezas, o None si no llegan a tocarse. Se recuerda mientras no cambien ellas ni su sitio."""
+        doc, pa, pb = self.doc, self.doc.parts[a], self.doc.parts[b]
+        key = (*remember.placed(self.store, pa.geometry, pa.pose), *remember.placed(self.store, pb.geometry, pb.pose), float(tolerance))
+        row = remember.recall("pareja", key, lambda: self._pair(a, b, tolerance))
+        return row and {"a": a, "b": b, "a_name": pa.name, "b_name": pb.name, "joined": any({j.parent, j.child} == {a, b} for j in doc.joints.values()), **row}
+
+    def _pair(self, a: str, b: str, tolerance: float) -> dict[str, Any] | None:
         doc = self.doc
         ga, gb = (doc.geometries[doc.parts[x].geometry] for x in (a, b))
         quality = "normal"
@@ -191,9 +199,7 @@ class Checker:
             # Un eje en su agujero puede «chocar» solo por las facetas: se repite con malla fina antes de acusar.
             quality = "fine"
             found = self.overlap(a, b, quality) or found
-        out = {"a": a, "b": b, "a_name": doc.parts[a].name, "b_name": doc.parts[b].name,
-               "joined": any({j.parent, j.child} == {a, b} for j in doc.joints.values()),
-               "accuracy": round(deflection(ga, quality) + deflection(gb, quality), 4)}
+        out = {"accuracy": round(deflection(ga, quality) + deflection(gb, quality), 4)}
         if found and found[1] > tolerance:
             return {**out, "kind": "overlap", "volume": round(found[0], 4), "depth": round(found[1], 4), "gap": 0.0, "point": found[2]}
         gap, point = self.gap(a, b)

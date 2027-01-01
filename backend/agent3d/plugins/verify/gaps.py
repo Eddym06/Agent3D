@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
+from ...core import remember
 from ...core.geometry import GeometryStore
 from ...core.models import Document, Face, Part
 from ..assembly.collisions import deflection
@@ -194,25 +196,34 @@ def surface_gaps(shapes: Shapes, a: str, b: str, reach: float, samples: int = 90
     way, tri, normal = na[pick], tb[kb], nb[kb]
     e1, e2 = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
     best: dict[tuple[int, int], tuple[float, np.ndarray]] = {}
+    low, high = tri.min(axis=1) - 1e-6, tri.max(axis=1) + 1e-6
     chunk = max(1, int(1.5e6 // len(tri)))
     for i in range(0, len(pick), chunk):
-        o, d = origin[i : i + chunk, None], way[i : i + chunk, None]
-        h = np.cross(d, e2[None])
-        det = np.einsum("tk,rtk->rt", e1, h)
+        o, d = origin[i : i + chunk], way[i : i + chunk]
+        end = o + reach * d
+        start, stop = np.minimum(o, end), np.maximum(o, end)
+        # De frente: una pared de lado o en ángulo no es una holgura. Y solo los triángulos que toca la caja de un rayo tan corto: casi ninguno.
+        may = d @ normal.T < -0.94
+        for k in range(3):
+            may &= (start[:, k, None] <= high[None, :, k]) & (stop[:, k, None] >= low[None, :, k])
+        ray, t = np.nonzero(may)
+        if not len(ray):
+            continue
+        h = np.cross(d[ray], e2[t])
+        det = np.einsum("nk,nk->n", e1[t], h)
         with np.errstate(divide="ignore", invalid="ignore"):
             inv = 1 / det
-            to = o - tri[None, :, 0]
-            x = np.einsum("rtk,rtk->rt", to, h) * inv
-            q = np.cross(to, e1[None])
-            y = np.einsum("rtk,rtk->rt", np.broadcast_to(d, q.shape), q) * inv
-            far = np.einsum("tk,rtk->rt", e2, q) * inv
+            to = o[ray] - tri[t, 0]
+            x = np.einsum("nk,nk->n", to, h) * inv
+            q = np.cross(to, e1[t])
+            y = np.einsum("nk,nk->n", d[ray], q) * inv
+            far = np.einsum("nk,nk->n", e2[t], q) * inv
             hit = (np.abs(det) > 1e-12) & (x >= 0) & (y >= 0) & (x + y <= 1) & (far > -1e-9) & (far <= reach)
-        # De frente: una pared de lado o en ángulo no es una holgura.
-        hit &= way[i : i + chunk] @ normal.T < -0.94
-        dist = np.where(hit, far, np.inf)
-        first = dist.argmin(axis=1)
-        for r in np.nonzero(np.isfinite(dist[np.arange(len(first)), first]))[0]:
-            g, k = float(dist[r, first[r]]), (int(oa[pick[i + r]]), int(ob[kb[first[r]]]))
+        ray, t, far = ray[hit], t[hit], far[hit]
+        order = np.lexsort((t, far, ray))  # El más cercano de cada rayo
+        ray, first = np.unique(ray[order], return_index=True)
+        for r, n in zip(ray.tolist(), order[first].tolist(), strict=True):
+            g, k = float(far[n]), (int(oa[pick[i + r]]), int(ob[kb[t[n]]]))
             if k not in best or g < best[k][0]:
                 best[k] = max(g, 0.0), origin[i + r] + way[i + r] * g / 2
     fa, fb, out = shapes.faces(a), shapes.faces(b), []
@@ -237,6 +248,16 @@ def surface_gaps(shapes: Shapes, a: str, b: str, reach: float, samples: int = 90
 
 def between(shapes: Shapes, a: str, b: str, reach: float) -> list[Gap]:
     """Todos los huecos menores que `reach` entre dos piezas, del más justo al más holgado, sin repetir un ajuste cilíndrico."""
+    pa, pb = shapes.doc.parts[a], shapes.doc.parts[b]
+    key = (*remember.placed(shapes.store, pa.geometry, pa.pose), *remember.placed(shapes.store, pb.geometry, pb.pose), float(reach))
+
+    def make() -> list[dict[str, Any]]:
+        return [{**vars(g), "a": "", "b": "", "point": g.point.tolist(), "shaft_in": g.shaft_in and "ab"[g.shaft_in == b]} for g in _between(shapes, a, b, reach)]
+
+    return [Gap(**{**g, "a": a, "b": b, "point": np.array(g["point"]), "shaft_in": {"a": a, "b": b}.get(g["shaft_in"])}) for g in remember.recall("huecos", key, make)]
+
+
+def _between(shapes: Shapes, a: str, b: str, reach: float) -> list[Gap]:
     fits = cylinder_gaps(shapes, a, b, reach)
     known = {(x, y) for g in fits for x in g.faces_a for y in g.faces_b}
     rest = [g for g in surface_gaps(shapes, a, b, reach) if (g.faces_a[0], g.faces_b[0]) not in known]

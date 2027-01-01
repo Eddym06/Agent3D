@@ -6,6 +6,7 @@ no tiene tamaño, no es un desplazamiento en mm ni da tensiones. Un factor negat
 
 from __future__ import annotations
 
+import hashlib
 import math
 import shutil
 import tempfile
@@ -16,6 +17,7 @@ from typing import Any
 import numpy as np
 from pydantic import Field
 
+from ...core import remember
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.materials import ELASTOMERS, PRINTED, family, stiffness_hint
@@ -72,11 +74,27 @@ def _parse_dat(path: Path) -> list[float]:
     return factors
 
 
-def _run(ccx: Path, mesh: msh.TetMesh, constraints: dict[int, np.ndarray], young: float, poisson: float,
+def _run(ccx: tools.Tool, mesh: msh.TetMesh, constraints: dict[int, np.ndarray], young: float, poisson: float,
          forces: np.ndarray, asked: int, work: Path, job: Any, share: tuple[float, float], label: str,
          stem: str = "pandeo") -> tuple[list[float], list[np.ndarray]]:
+    """Factores y formas. El mismo caso, letra por letra, no se vuelve a lanzar."""
     _write_inp(work / f"{stem}.inp", mesh, constraints, young, poisson, forces, asked)
-    _, log, _ = modal.run_calculix(ccx, stem, work, job, share, label,
+    program = ccx.path.stat()
+
+    def launch() -> dict[str, np.ndarray]:
+        factors, shapes = _launch(ccx, mesh, work, job, share, label, stem)
+        return {"factors": np.array(factors, float), "shapes": np.array(shapes, float)}
+
+    with (work / f"{stem}.inp").open("rb") as f:
+        case = hashlib.file_digest(f, "sha1").hexdigest()
+    got = remember.recall_arrays("pandeo", (case, str(ccx.path), program.st_size, program.st_mtime_ns), launch)
+    return got["factors"].tolist(), list(got["shapes"])
+
+
+def _launch(ccx: tools.Tool, mesh: msh.TetMesh, work: Path, job: Any, share: tuple[float, float], label: str, stem: str) -> tuple[list[float], list[np.ndarray]]:
+    # El CalculiX 2.21 de Debian y Ubuntu, con 3 hilos o más, inventa factores de pandeo bajos y distintos cada vez (5,6 o 78 donde son 122). El que descarga
+    # Agent3D, no: está medido de 1 a 8. Uno ajeno va con un solo hilo. Las vibraciones y la resistencia no tienen ese fallo.
+    _, log, _ = modal.run_calculix(ccx.path, stem, work, job, share, label, threads=None if ccx.source == "agent3d" else 1,
                                    failure="CalculiX no pudo calcular el pandeo de la pieza.",
                                    hint="Revisa la pieza, las fijaciones y las cargas, o prueba otra calidad.")
     if not (work / f"{stem}.dat").is_file():
@@ -235,7 +253,7 @@ def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
         material_factor, material_basis, material_warnings = _material_factor(material, stress[clear] if clear.any() else stress)
         # Pandeo: se piden formas de más para que los factores negativos no escondan el primero positivo.
         asked = p.modes + BOUNCE
-        factors, shapes = _run(ccx.path, mesh, setup.constraints, material.young, material.poisson, setup.forces,
+        factors, shapes = _run(ccx, mesh, setup.constraints, material.young, material.poisson, setup.forces,
                                asked, work, job, (0.24, 0.70),
                                f"Calculando pandeo ({len(mesh.tets):,} elementos)".replace(",", " "))
         job.check()
@@ -246,7 +264,7 @@ def buckling(ctx: Context, p: BucklingParams) -> dict[str, Any]:
         reverse_rows: list[dict[str, Any]] = []
         if not rows and negative:
             # CalculiX devuelve primero los negativos más alejados de cero: se repite con la carga al revés para tener los cercanos.
-            rev_factors, rev_shapes = _run(ccx.path, mesh, setup.constraints, material.young, material.poisson, -setup.forces,
+            rev_factors, rev_shapes = _run(ccx, mesh, setup.constraints, material.young, material.poisson, -setup.forces,
                                            p.modes, work, job, (0.70, 0.90),
                                            "Buscando formas con la carga al revés", stem="reversa")
             job.check()

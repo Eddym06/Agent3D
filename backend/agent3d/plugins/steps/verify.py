@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 from pydantic import Field
 
+from ...core import remember
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Document, Step
@@ -34,18 +35,42 @@ def samples(doc: Document, step: Step, step_mm: float) -> np.ndarray:
 def sweep(scene: Scene, step: Step, pid: str, placed: list[str], step_mm: float, check: Any) -> list[dict[str, Any]]:
     """Peor choque de una pieza contra cada una de las ya colocadas."""
     doc = scene.doc
-    worst: dict[str, tuple[Clash, float]] = {}
-    first: dict[str, float] = {}
-    for u in samples(doc, step, step_mm):
+    phases = samples(doc, step, step_mm)
+    if not placed or not len(phases):
+        return []
+    at = [pose_at(doc, step, pid, float(u)) for u in phases]
+    turn, move = np.array([r for r, _ in at]), np.array([p for _, p in at])
+    # Las cajas, todas a la vez: casi ninguna pieza está cerca casi nunca.
+    body = solid(scene.store, doc.parts[pid].geometry)
+    center, half = turn @ ((body.lo + body.hi) / 2) + move, np.abs(turn) @ ((body.hi - body.lo) / 2)
+    low, high = (np.array(x) for x in zip(*(scene.home_box(o) for o in placed), strict=True))
+    near = ~((center + half)[:, None] < low).any(axis=2) & ~(high < (center - half)[:, None]).any(axis=2)
+    found: list[tuple[int, int, Clash, int]] = []
+    for n, other in enumerate(placed):
+        mine = np.flatnonzero(near[:, n])
+        if not len(mine):
+            continue
         check()
-        r, p = pose_at(doc, step, pid, float(u))
-        for other in placed:
-            c = scene.clash(pid, r, p, other)
-            if c is None:
-                continue
-            first.setdefault(other, float(u))
-            if other not in worst or c.volume > worst[other][0].volume:
-                worst[other] = c, float(u)
+
+        def look(other: str = other, mine: np.ndarray = mine) -> list[Any] | None:
+            """[primera posición en que choca, peor posición, su choque]"""
+            first, worst = None, None
+            for k in mine.tolist():
+                check()
+                if (c := scene.clash(pid, turn[k], move[k], other)) is None:
+                    continue
+                first = k if first is None else first
+                if worst is None or c.volume > worst[1].volume:
+                    worst = k, c
+            return worst and [first, worst[0], {**vars(worst[1]), "other": "", "at": np.asarray(worst[1].at).tolist()}]
+
+        key = (remember.placed(scene.store, doc.parts[pid].geometry, doc.parts[pid].home), remember.placed(scene.store, doc.parts[other].geometry, doc.parts[other].home),
+               mine, turn[mine], move[mine], float(scene.tolerance))
+        if got := remember.recall("paso", key, look):
+            found.append((got[0], n, Clash(**{**got[2], "other": other, "at": np.array(got[2]["at"])}), got[1]))
+    found.sort(key=lambda x: x[:2])
+    worst = {c.other: (c, float(phases[k])) for _, _, c, k in found}
+    first = {c.other: float(phases[f]) for f, _, c, _ in found}
     end = pose_at(doc, step, pid, 1.0)[1]
     out = []
     for other, (c, u) in worst.items():
