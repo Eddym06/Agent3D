@@ -15,7 +15,7 @@ La licencia AGPL-3.0 está puesta y Niko-Vanetti aceptó `CONTRIBUTING.md` por e
 Lista exacta al 1-1-2027. Lo demás de este documento puede ir después de la 1.0. Las ideas nuevas están en [ideas.md](ideas.md).
 
 **Se puede hacer sin el dueño**
-1. Prueba final única (`checks.final`): hecha, con su pantalla. Faltan dos cosas en `checks` y `verify`, que son de B (abajo, «Del análisis independiente»): que cuente las reglas del propio diseño, y que no invente paredes finas en piezas curvas.
+1. Prueba final única (`checks.final`): hecha, con su pantalla. Ya cuenta también las reglas del propio diseño y no toma por pared el borde donde se juntan dos caras.
 2. Todas las pruebas, por grupos y en GitHub, y el instalador en un Windows limpio: pasaron el 31-12-2026 ([status.md](status.md)), antes de la petición 32. El instalador hay que repetirlo; las pruebas se repiten sobre el código que se vaya a publicar.
 3. Subir el número de `0.1.0` a `1.0.0` (`backend/pyproject.toml`, `backend/agent3d/__init__.py` y `frontend/package.json`) y escribir las notas de la versión. Se hace al final, cuando no quede nada por unir.
 
@@ -41,8 +41,7 @@ Las cuatro partes están en `main`: piezas largas, materiales y acabados, conser
 
 ## Del análisis independiente (30-12-2026)
 Lo grave ya está arreglado. Falta, por orden de utilidad:
-- [ ] **La prueba final dice «Sí» con una regla del diseño rota:** `checks.final` no mira `must`, `clear` ni `reach` de ForgeDown, ni si el conjunto está incompleto. Comprobado con una placa de 4 mm y `must grosor >= 5 mm`. Es de B.
-- [ ] **Paredes finas inventadas en piezas curvas:** con malla normal, `verify.run` y el requisito de pared mínima ven 0,07 mm en la carcasa del carrito, que mide 0,71. `print.check` ya lo vuelve a medir con la malla fina antes de decirlo; falta lo mismo en `verify/walls.py`, que es de B y también lo usan los requisitos y la prueba final.
+- [ ] Un filo de menos de 37° sí se sigue avisando como pared fina (la placa A del antebrazo del brazo metálico, 0,01 mm): ahí el plástico es fino de verdad, pero puede no importar. Decidir si pide un tamaño mínimo, como `must wall`.
 - [ ] Prueba final: que lamine de verdad si hay OrcaSlicer e impresora elegida; hoy mira solo la forma.
 - [ ] Calcular un mecanismo antes de dibujarlo: de «subir 2 kg 100 mm en 3 s» a motor, reducción y husillo.
 - [ ] ForgeDown: texto sobre cilindros, avisar si un corte sin `h` atraviesa otra pared, muelle de extremos planos y polea GT2 de perfil real.

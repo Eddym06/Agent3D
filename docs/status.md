@@ -24,7 +24,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Memoria:** los cálculos de resistencia grandes miran antes si cabe lo que van a pedir; si no, esperan su turno o se niegan sin empezar.
 - **Entrada:** STEP con su JSON, STL, 3MF, URDF, SolidWorks (`cad.convert`) y placas de KiCad. **Salida:** STEP, STL, 3MF, DXF y SVG ([exportar.md](exportar.md)).
 - **Retoques y recetas** sobre un STEP: agujeros, redondeos, mover caras, partir con pasadores, roscas, texto. Si llega otra versión del STEP se conservan o se repiten.
-- **Prueba final** (`checks.final`, y «Prueba final» en Revisar): junta choques y paredes, movimiento, resistencia y pandeo, requisitos, montaje e impresión, y contesta una sola cosa: sí, no o no se pudo mirar. Lo que nadie miró no cuenta como bueno ([informe](reports/prueba-final-2027-01-01.md)). Todavía no mira las reglas escritas en el propio diseño (`must`, `clear`, `reach`).
+- **Prueba final** (`checks.final`, y «Prueba final» en Revisar): junta choques y paredes, movimiento, resistencia y pandeo, requisitos, montaje e impresión, y contesta una sola cosa: sí, no o no se pudo mirar. Lo que nadie miró no cuenta como bueno ([informe](reports/prueba-final-2027-01-01.md)). En requisitos entran también las reglas escritas en el propio diseño (`must`, `clear`, `reach`) y que el conjunto esté entero.
 - Juntas, medidas, notas con dibujo, versiones, cables que no atraviesan piezas, choques y recorridos.
 - **Armar:** pasos sin manos, con llaves, destornilladores e insertos; lista de materiales y guía para imprimir.
 

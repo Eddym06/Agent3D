@@ -700,6 +700,29 @@ def fix(ctx: Context, p: FixParams) -> dict[str, Any]:
     return _finish(ctx, p, mine, params, out, {"params": out["params"]})
 
 
+def rules(ctx: Context) -> list[dict[str, Any]]:
+    """Lo que piden los propios diseños (must, clear y reach), con todo su recorrido y lo movido a mano donde está. `ok` es None si ese diseño no se pudo mirar."""
+    out: list[dict[str, Any]] = []
+    broken = unfinished.pending(ctx.doc)
+    for pid, mine in {v.get("set") or k: (k, v) for k, v in designs(ctx.doc).items()}.values():
+        kept = sets(ctx.doc).get(mine.get("set") or "", {})
+        row = {"part": pid, "name": ctx.doc.groups[g].name if (g := kept.get("group")) in ctx.doc.groups else ctx.doc.parts[pid].name}
+        if _drifted(ctx, mine) if kept else ctx.doc.parts[pid].geometry != mine["geometry"]:
+            out.append({**row, "ok": None, "text": "Cambió por otro lado: las reglas de su diseño ya no hablan de esta forma."})
+            continue
+        try:
+            made = _make(ctx, mine["source"], mine.get("original"), bought=_bought(ctx, mine), shifted=follow.unpack(kept), overlaps=False, partial=True)
+        except A3DError as exc:
+            out.append({**row, "ok": None, "text": f"No se pudo rehacer desde su diseño: {exc.message}"})
+            continue
+        if getattr(made, "failed", None) and mine.get("set") not in broken:
+            out.append({**row, "ok": None, "text": "Al rehacerlo desde su diseño falta algo: no se pudieron mirar todas sus reglas."})
+        for c in margins.rules(made):
+            said, got = f"{c['why']} ({c['rule']})" if c.get("why") else c["rule"], c.get("value")
+            out.append({**row, "ok": bool(c["ok"]), "text": f"{said}." if c["ok"] else f"No se cumple: {said}{'' if got in (None, 'True', 'False') else f'; da {got}'}."})
+    return out
+
+
 @contextmanager
 def _copy(ctx: Context, p: FixParams | LightenParams, name: str) -> Iterator[tuple[Any, list[dict[str, Any]], dict[str, Any]]]:
     """Abre una copia del proyecto en otro proceso, con el diseño que toca. Deja en `p.part` cuál es."""

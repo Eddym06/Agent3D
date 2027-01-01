@@ -24,7 +24,7 @@
 Antes de dar un diseño por terminado, `checks(do="final")`. Mira choques y paredes, movimiento, resistencia y pandeo, requisitos, montaje e impresión, y contesta una sola cosa: `answer` = `yes`, `no` o `unknown` (algo no se pudo mirar).
 1. Deja hecho antes lo que solo tú sabes: los requisitos, un estudio con sus cargas y el factor que se le pide, y los pasos de montaje.
 2. Arregla cada `fail` y completa cada `unknown`: `needs` dice con qué. Repite: lo que no cambió no se vuelve a calcular.
-3. No mira las reglas `must`, `clear` y `reach` de ForgeDown ni si el conjunto está incompleto: eso lo dicen `forge(do="read")` y `forge(do="edit")`. Con una regla rota, el diseño no está listo aunque conteste `yes`.
+3. En requisitos cuentan también las reglas `must`, `clear` y `reach` de ForgeDown y que el conjunto esté entero. Una rota se arregla en el diseño con `forge(do="edit")`, no aflojando la regla.
 4. Da a la persona `text` y el porqué de lo que no sea `pass`. Un `unknown` es «no se pudo mirar», no «sí».
 
 Si la persona dice que un apartado no hace falta (un adorno no lleva peso), `checks(do="not_needed")` con su motivo. Nunca lo quites tú para que salga que sí.
