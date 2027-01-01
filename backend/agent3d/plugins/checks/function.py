@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic.json_schema import SkipJsonSchema
 from scipy.spatial.transform import Rotation
 
 from ...core.bus import Context
@@ -60,13 +61,13 @@ class Expect(Model):
 
 
 class Function(Model):
-    """Que haga su trabajo: repite una simulación y mira condiciones."""
+    """Que haga su trabajo, simulado."""
 
     kind: Literal["function"] = "function"
     run: str = Field("", description="Id de la simulación de motion.simulate cuyo movimiento se repite. Hazla con las piezas en su montaje. Al cambiar las condiciones, vacío = el mismo")
     expect: list[Expect] = Field(min_length=1, max_length=20, description="Lo que tiene que pasar")
     repeat: int = Field(1, ge=1, le=20, description="Vueltas seguidas, sin recolocar nada")
-    motion: dict[str, Any] = Field({}, description="Lo rellena `run`")
+    motion: SkipJsonSchema[dict[str, Any]] = Field({})  # Lo rellena `run`; la IA no lo ve ni lo escribe
 
 
 Tick = Callable[[float], None]

@@ -53,7 +53,7 @@ class Clearance(Model):
 
 
 class NoClash(Model):
-    """Ninguna pieza se mete en otra, ni quieta ni en todo el recorrido de las juntas."""
+    """Sin choques, ni quieto ni en todo el recorrido de las juntas."""
 
     kind: Literal["no_clash"] = "no_clash"
     joints: list[str] | None = Field(None, description="Juntas que recorrer de tope a tope, una a una. null = todas las que tengan recorrido; [] = solo la posición actual")
@@ -78,7 +78,7 @@ class Mass(Model):
 
 
 class Size(Model):
-    """Caber en una caja, por ejemplo la de la impresora."""
+    """Caber en una caja, como la de la impresora."""
 
     kind: Literal["size"] = "size"
     parts: list[str] = Field([], description="Vacío = todo el conjunto, montado")
@@ -86,7 +86,7 @@ class Size(Model):
 
 
 class Strength(Model):
-    """Factor de resistencia mínimo y, si se quiere, deformación máxima de un estudio."""
+    """Factor mínimo y deformación máxima de un estudio."""
 
     kind: Literal["strength"] = "strength"
     study: str
@@ -95,7 +95,7 @@ class Strength(Model):
 
 
 class Assembles(Model):
-    """Que el mecanismo monte aunque cada pieza salga con su error de fabricación."""
+    """Que monte pese al error de fabricación de cada pieza."""
 
     kind: Literal["assembles"] = "assembles"
     parts: list[str] = Field([], description="Vacío = todo el conjunto")
