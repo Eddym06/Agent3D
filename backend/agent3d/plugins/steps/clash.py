@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import manifold3d
 import numpy as np
 
 from ...core.geometry import GeometryStore
@@ -76,6 +77,16 @@ class Scene:
         if thickness <= self.tolerance + self.rest(pid, other) * 1.15:
             return None
         return Clash(other, max(thickness, _depth(self.store, here, there)), thickness, volume, at)
+
+    def meets(self, body: manifold3d.Manifold, r: np.ndarray, p: np.ndarray, other: str) -> bool:
+        """¿Choca este sólido, en los ejes de su pieza, con otra ya colocada?"""
+        g, ro, po = self.home(other)
+        there = solid(self.store, g).manifold
+        if there is None:
+            return True
+        common = body.transform(np.hstack([r, np.reshape(p, (3, 1))])) ^ there.transform(np.hstack([ro, np.reshape(po, (3, 1))]))
+        area = float(common.surface_area())
+        return area > 1e-9 and 2 * float(common.volume()) / area > self.tolerance
 
 
 def _depth(store: GeometryStore, a: Placed, b: Placed) -> float:

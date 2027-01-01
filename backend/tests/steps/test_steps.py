@@ -261,3 +261,22 @@ def test_what_only_goes_in_together_is_built_on_the_table(rt, work, add):
     assert not out["stuck"] and sorted(x for s in steps.values() for x in s.parts) == ["base", "bolt", "rim", "tire"]
     assert {"rim", "tire"} <= set(group.parts) and "en este orden" in group.description and "estirando" in group.description
     assert not work("steps.verify")["colliding"]
+
+
+def test_a_snap_ring_is_closed_with_pliers_as_far_as_it_gives(run, work, add):
+    """Rígido no entra en su ranura. Cerrado sí, si el corte y el acero lo admiten; con el corte pequeño, no."""
+    bore = Cylinder(30, 20) - Cylinder(22, 30) - Pos(0, 0, 0) * (Cylinder(23.6, 1.4) - Cylinder(20, 1.4))
+    add("p_case", bore, name="Carcasa", material="aluminum")
+    ring = Cylinder(23.5, 1.2) - Cylinder(21.6, 2)
+    add("p_ring", ring - Pos(22, 0, 0) * Box(8, 13, 4), name="Anillo elástico", material="steel_hard")
+    run("steps.create", title="Carcasa", parts=["p_case"], path=[{"position": [0, 0, 50]}])
+    step = run("steps.create", title="Anillo", parts=["p_ring"], action="snap", path=[{"position": [0, 0, 40]}])["step"]
+    out = work("steps.verify")
+    assert out["ok"] == 2, out["colliding"]
+    (bent,) = out["elastic_rings"]
+    assert -1.7 < bent["radius_change_mm"] < -1.0 and bent["stress_MPa"] <= bent["yield_MPa"] == 650
+    run("steps.update", step=step, action="insert")
+    assert work("steps.verify")["colliding"]
+    add("p_ring", ring - Pos(22, 0, 0) * Box(8, 4, 4), name="Anillo elástico", material="steel_hard")
+    run("steps.update", step=step, action="snap")
+    assert work("steps.verify")["colliding"]

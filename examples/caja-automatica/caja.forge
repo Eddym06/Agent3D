@@ -147,7 +147,7 @@ assembly "Caja automática de 3 marchas" {
     supply make
     color "#8d939c"
     material steel
-    e = add revolve [[0, -46], [7.5, -46], [7.5, 30], [6.4, 30], [6.4, 52.6], [4, 52.6], [4, 66], [0, 66]] mm at [0, 0, 0]
+    e = add revolve [[0, -46], [7.5, -46], [7.5, -2.95], [8.3, -2.95], [8.3, 0], [7.5, 0], [7.5, 30], [6.4, 30], [6.4, 52.6], [4, 52.6], [4, 66], [0, 66]] mm at [0, 0, 0]
     plano_d = polygon sides 6 across 12.9 mm
     aro_d = circle d 20 mm
     fuera = minus aro_d plano_d
@@ -160,9 +160,10 @@ assembly "Caja automática de 3 marchas" {
     supply make
     color "#4f86c6"
     material steel
-    v = add revolve [[0, -44], [14, -44], [14, -40], [50, -40], [50, -31], [14, -31], [14, -30.3], [0, -30.3]] mm at [0, 0, 0]
+    v = add revolve [[0, -44], [14, -44], [14, -40], [50, -40], [50, -31], [14, -31], [14, -28], [9.2, -28], [9.2, -10.05], [0, -10.05]] mm at [0, 0, 0]
     hex_d = polygon sides 6 across 13.1 mm
-    hex = cut hex_d h 16 mm at [0, 0, -45] mm
+    hex = cut hex_d h 14.95 mm at [0, 0, -45] mm
+    paso = cut cylinder d 15.2 mm h 21.1 mm at [0, 0, -30.1] mm
     aligera = cut cylinder d 20 mm h 12 mm at [[32, 0, -41], [16, 27.713, -41], [-16, 27.713, -41], [-32, 0, -41], [-16, -27.713, -41], [16, -27.713, -41]] mm
   }
 
@@ -173,25 +174,33 @@ assembly "Caja automática de 3 marchas" {
     estria = svg "M 29.85,3 L 31.357,3 A 31.5 31.5 0 0 0 31.357,-3 L 29.85,-3 A 30 30 0 0 0 27.351,-12.327 L 27.351,-12.327 L 28.656,-13.08 A 31.5 31.5 0 0 0 25.656,-18.276 L 24.351,-17.523 A 30 30 0 0 0 17.523,-24.351 L 17.523,-24.351 L 18.276,-25.656 A 31.5 31.5 0 0 0 13.08,-28.656 L 12.327,-27.351 A 30 30 0 0 0 3,-29.85 L 3,-29.85 L 3,-31.357 A 31.5 31.5 0 0 0 -3,-31.357 L -3,-29.85 A 30 30 0 0 0 -12.327,-27.351 L -12.327,-27.351 L -13.08,-28.656 A 31.5 31.5 0 0 0 -18.276,-25.656 L -17.523,-24.351 A 30 30 0 0 0 -24.351,-17.523 L -24.351,-17.523 L -25.656,-18.276 A 31.5 31.5 0 0 0 -28.656,-13.08 L -27.351,-12.327 A 30 30 0 0 0 -29.85,-3 L -29.85,-3 L -31.357,-3 A 31.5 31.5 0 0 0 -31.357,3 L -29.85,3 A 30 30 0 0 0 -27.351,12.327 L -27.351,12.327 L -28.656,13.08 A 31.5 31.5 0 0 0 -25.656,18.276 L -24.351,17.523 A 30 30 0 0 0 -17.523,24.351 L -17.523,24.351 L -18.276,25.656 A 31.5 31.5 0 0 0 -13.08,28.656 L -12.327,27.351 A 30 30 0 0 0 -3,29.85 L -3,29.85 L -3,31.357 A 31.5 31.5 0 0 0 3,31.357 L 3,29.85 A 30 30 0 0 0 12.327,27.351 L 12.327,27.351 L 13.08,28.656 A 31.5 31.5 0 0 0 18.276,25.656 L 17.523,24.351 A 30 30 0 0 0 24.351,17.523 L 24.351,17.523 L 25.656,18.276 A 31.5 31.5 0 0 0 28.656,13.08 L 27.351,12.327 A 30 30 0 0 0 29.85,3 Z"
     c = add estria h 33 mm at [0, 0, 11] mm
     hueco = cut cylinder d 53.6 mm h 35 mm at [0, 0, 10] mm
-    disco = add revolve [[0, 20.5], [13, 20.5], [13, 24], [27.5, 24], [27.5, 28], [13, 28], [13, 30], [0, 30]] mm at [0, 0, 0]
+    disco = add revolve [[0, 20.5], [13, 20.5], [13, 24], [27.5, 24], [27.5, 28], [13, 28], [13, 31], [9.5, 31], [9.5, 47.1], [0, 47.1]] mm at [0, 0, 0]
     hex_d = polygon sides 6 across 13.1 mm
-    hex = cut hex_d h 12 mm at [0, 0, 19] mm
+    hex = cut hex_d h 11.05 mm at [0, 0, 19] mm
+    paso = cut cylinder d 13.1 mm h 18 mm at [0, 0, 30] mm
+  }
+
+  piece arandela "Arandela de empuje de bronce" {
+    supply buy
+    color "#b5813a"
+    material brass
+    a = add revolve [[17.3, 0.1], [23, 0.1], [23, 1.9], [17.3, 1.9]] mm at [0, 0, 0]
   }
 
   piece tambor "Tambor del sol" {
     supply print
     color "#c98a2b"
     material petg
-    fuera = svg "M 54.889,3.5 L 56.692,3.5 A 56.8 56.8 0 0 0 56.692,-3.5 L 54.889,-3.5 A 55 55 0 0 0 52.775,-15.484 L 52.775,-15.484 L 54.47,-16.101 A 56.8 56.8 0 0 0 52.076,-22.679 L 50.381,-22.062 A 55 55 0 0 0 44.297,-32.601 L 44.297,-32.601 L 45.678,-33.76 A 56.8 56.8 0 0 0 41.179,-39.122 L 39.797,-37.963 A 55 55 0 0 0 30.475,-45.785 L 30.475,-45.785 L 31.377,-47.347 A 56.8 56.8 0 0 0 25.315,-50.847 L 24.413,-49.285 A 55 55 0 0 0 12.978,-53.447 L 12.978,-53.447 L 13.291,-55.223 A 56.8 56.8 0 0 0 6.398,-56.439 L 6.084,-54.662 A 55 55 0 0 0 -6.084,-54.662 L -6.084,-54.662 L -6.398,-56.439 A 56.8 56.8 0 0 0 -13.291,-55.223 L -12.978,-53.447 A 55 55 0 0 0 -24.413,-49.285 L -24.413,-49.285 L -25.315,-50.847 A 56.8 56.8 0 0 0 -31.377,-47.347 L -30.475,-45.785 A 55 55 0 0 0 -39.797,-37.963 L -39.797,-37.963 L -41.179,-39.122 A 56.8 56.8 0 0 0 -45.678,-33.76 L -44.297,-32.601 A 55 55 0 0 0 -50.381,-22.062 L -50.381,-22.062 L -52.076,-22.679 A 56.8 56.8 0 0 0 -54.47,-16.101 L -52.775,-15.484 A 55 55 0 0 0 -54.889,-3.5 L -54.889,-3.5 L -56.692,-3.5 A 56.8 56.8 0 0 0 -56.692,3.5 L -54.889,3.5 A 55 55 0 0 0 -52.775,15.484 L -52.775,15.484 L -54.47,16.101 A 56.8 56.8 0 0 0 -52.076,22.679 L -50.381,22.062 A 55 55 0 0 0 -44.297,32.601 L -44.297,32.601 L -45.678,33.76 A 56.8 56.8 0 0 0 -41.179,39.122 L -39.797,37.963 A 55 55 0 0 0 -30.475,45.785 L -30.475,45.785 L -31.377,47.347 A 56.8 56.8 0 0 0 -25.315,50.847 L -24.413,49.285 A 55 55 0 0 0 -12.978,53.447 L -12.978,53.447 L -13.291,55.223 A 56.8 56.8 0 0 0 -6.398,56.439 L -6.084,54.662 A 55 55 0 0 0 6.084,54.662 L 6.084,54.662 L 6.398,56.439 A 56.8 56.8 0 0 0 13.291,55.223 L 12.978,53.447 A 55 55 0 0 0 24.413,49.285 L 24.413,49.285 L 25.315,50.847 A 56.8 56.8 0 0 0 31.377,47.347 L 30.475,45.785 A 55 55 0 0 0 39.797,37.963 L 39.797,37.963 L 41.179,39.122 A 56.8 56.8 0 0 0 45.678,33.76 L 44.297,32.601 A 55 55 0 0 0 50.381,22.062 L 50.381,22.062 L 52.076,22.679 A 56.8 56.8 0 0 0 54.47,16.101 L 52.775,15.484 A 55 55 0 0 0 54.889,3.5 Z"
+    fuera = svg "M 53.886,3.5 L 56.692,3.5 A 56.8 56.8 0 0 0 56.692,-3.5 L 53.886,-3.5 A 54 54 0 0 0 51.834,-15.141 L 51.834,-15.141 L 54.47,-16.101 A 56.8 56.8 0 0 0 52.076,-22.679 L 49.44,-21.719 A 54 54 0 0 0 43.529,-31.956 L 43.529,-31.956 L 45.678,-33.76 A 56.8 56.8 0 0 0 41.179,-39.122 L 39.03,-37.319 A 54 54 0 0 0 29.974,-44.917 L 29.974,-44.917 L 31.377,-47.347 A 56.8 56.8 0 0 0 25.315,-50.847 L 23.912,-48.417 A 54 54 0 0 0 12.804,-52.46 L 12.804,-52.46 L 13.291,-55.223 A 56.8 56.8 0 0 0 6.398,-56.439 L 5.91,-53.676 A 54 54 0 0 0 -5.91,-53.676 L -5.91,-53.676 L -6.398,-56.439 A 56.8 56.8 0 0 0 -13.291,-55.223 L -12.804,-52.46 A 54 54 0 0 0 -23.912,-48.417 L -23.912,-48.417 L -25.315,-50.847 A 56.8 56.8 0 0 0 -31.377,-47.347 L -29.974,-44.917 A 54 54 0 0 0 -39.03,-37.319 L -39.03,-37.319 L -41.179,-39.122 A 56.8 56.8 0 0 0 -45.678,-33.76 L -43.529,-31.956 A 54 54 0 0 0 -49.44,-21.719 L -49.44,-21.719 L -52.076,-22.679 A 56.8 56.8 0 0 0 -54.47,-16.101 L -51.834,-15.141 A 54 54 0 0 0 -53.886,-3.5 L -53.886,-3.5 L -56.692,-3.5 A 56.8 56.8 0 0 0 -56.692,3.5 L -53.886,3.5 A 54 54 0 0 0 -51.834,15.141 L -51.834,15.141 L -54.47,16.101 A 56.8 56.8 0 0 0 -52.076,22.679 L -49.44,21.719 A 54 54 0 0 0 -43.529,31.956 L -43.529,31.956 L -45.678,33.76 A 56.8 56.8 0 0 0 -41.179,39.122 L -39.03,37.319 A 54 54 0 0 0 -29.974,44.917 L -29.974,44.917 L -31.377,47.347 A 56.8 56.8 0 0 0 -25.315,50.847 L -23.912,48.417 A 54 54 0 0 0 -12.804,52.46 L -12.804,52.46 L -13.291,55.223 A 56.8 56.8 0 0 0 -6.398,56.439 L -5.91,53.676 A 54 54 0 0 0 5.91,53.676 L 5.91,53.676 L 6.398,56.439 A 56.8 56.8 0 0 0 13.291,55.223 L 12.804,52.46 A 54 54 0 0 0 23.912,48.417 L 23.912,48.417 L 25.315,50.847 A 56.8 56.8 0 0 0 31.377,47.347 L 29.974,44.917 A 54 54 0 0 0 39.03,37.319 L 39.03,37.319 L 41.179,39.122 A 56.8 56.8 0 0 0 45.678,33.76 L 43.529,31.956 A 54 54 0 0 0 49.44,21.719 L 49.44,21.719 L 52.076,22.679 A 56.8 56.8 0 0 0 54.47,16.101 L 51.834,15.141 A 54 54 0 0 0 53.886,3.5 Z"
     zona_freno = add fuera h 17 mm at [0, 0, 2] mm
-    c = add cylinder d 110 mm h 60.1 mm at [0, 0, 18.9] mm
+    c = add cylinder d 110 mm h 77 mm at [0, 0, 2] mm
     dentro = svg "M 51.759,5 L 53.366,5 A 53.6 53.6 0 0 0 53.366,-5 L 51.759,-5 A 52 52 0 0 0 47.325,-21.549 L 47.325,-21.549 L 48.717,-22.353 A 53.6 53.6 0 0 0 43.717,-31.013 L 42.325,-30.21 A 52 52 0 0 0 30.21,-42.325 L 30.21,-42.325 L 31.013,-43.717 A 53.6 53.6 0 0 0 22.353,-48.717 L 21.549,-47.325 A 52 52 0 0 0 5,-51.759 L 5,-51.759 L 5,-53.366 A 53.6 53.6 0 0 0 -5,-53.366 L -5,-51.759 A 52 52 0 0 0 -21.549,-47.325 L -21.549,-47.325 L -22.353,-48.717 A 53.6 53.6 0 0 0 -31.013,-43.717 L -30.21,-42.325 A 52 52 0 0 0 -42.325,-30.21 L -42.325,-30.21 L -43.717,-31.013 A 53.6 53.6 0 0 0 -48.717,-22.353 L -47.325,-21.549 A 52 52 0 0 0 -51.759,-5 L -51.759,-5 L -53.366,-5 A 53.6 53.6 0 0 0 -53.366,5 L -51.759,5 A 52 52 0 0 0 -47.325,21.549 L -47.325,21.549 L -48.717,22.353 A 53.6 53.6 0 0 0 -43.717,31.013 L -42.325,30.21 A 52 52 0 0 0 -30.21,42.325 L -30.21,42.325 L -31.013,43.717 A 53.6 53.6 0 0 0 -22.353,48.717 L -21.549,47.325 A 52 52 0 0 0 -5,51.759 L -5,51.759 L -5,53.366 A 53.6 53.6 0 0 0 5,53.366 L 5,51.759 A 52 52 0 0 0 21.549,47.325 L 21.549,47.325 L 22.353,48.717 A 53.6 53.6 0 0 0 31.013,43.717 L 30.21,42.325 A 52 52 0 0 0 42.325,30.21 L 42.325,30.21 L 43.717,31.013 A 53.6 53.6 0 0 0 48.717,22.353 L 47.325,21.549 A 52 52 0 0 0 51.759,5 Z"
     ranuras = cut dentro h 74 mm at [0, 0, 6] mm
     nucleo = add revolve [[17.25, 2], [21, 2], [21, 18.5], [17.25, 18.5]] mm at [0, 0, 0]
     paso = cut cylinder d 34.5 mm h 6 mm at [0, 0, 1] mm
-    aro_1 = cut revolve [[51.5, 24.5], [53.6, 24.5], [53.6, 25.8], [51.5, 25.8]] mm at [0, 0, 0]
-    aro_2 = cut revolve [[51.5, 72.2], [53.6, 72.2], [53.6, 73.5], [51.5, 73.5]] mm at [0, 0, 0]
-    aro_3 = cut revolve [[51.5, 76.5], [53.6, 76.5], [53.6, 77.8], [51.5, 77.8]] mm at [0, 0, 0]
+    aro_1 = cut revolve [[51.5, 24.5], [53.7, 24.5], [53.7, 25.8], [51.5, 25.8]] mm at [0, 0, 0]
+    aro_2 = cut revolve [[51.5, 72.2], [53.7, 72.2], [53.7, 73.5], [51.5, 73.5]] mm at [0, 0, 0]
+    aro_3 = cut revolve [[51.5, 76.5], [53.7, 76.5], [53.7, 77.8], [51.5, 77.8]] mm at [0, 0, 0]
   }
 
   piece piston_dir "Pistón del embrague directo" {
@@ -207,9 +216,9 @@ assembly "Caja automática de 3 marchas" {
   piece clip_t "Anillo elástico del tambor" {
     supply buy
     color "#8d939c"
-    material steel
+    material steel_hard
     aro = add revolve [[50.7, 0], [53.5, 0], [53.5, 1.2], [50.7, 1.2]] mm at [0, 0, 0]
-    corte = cut box [14, 9, 3.2] mm at [51.5, 0, -1] mm
+    corte = cut box [14, 15, 3.2] mm at [51.5, 0, -1] mm
   }
 
   piece campana "Campana del sol" {
@@ -227,14 +236,14 @@ assembly "Caja automática de 3 marchas" {
     supply print
     color "#c98a2b"
     material nylon
-    r = add gear module 1.25 mm teeth 30 h 40 mm gap 0.1 mm bore 20 mm at [0, 0, 56.5] mm
+    r = add gear module 1.25 mm teeth 30 h 40 mm gap 0.1 mm bore 24 mm at [0, 0, 56.5] mm
   }
 
-  piece casquillo "Casquillo de bronce 16x20x12" {
+  piece casquillo "Casquillo de bronce 20x24x12" {
     supply buy
     color "#b5813a"
     material brass
-    c = add revolve [[8.05, 0], [10, 0], [10, 12], [8.05, 12]] mm at [0, 0, 0]
+    c = add revolve [[9.95, 0], [12, 0], [12, 12], [9.95, 12]] mm at [0, 0, 0]
   }
 
   piece corona_d "Corona delantera con tambor de avance" {
@@ -246,17 +255,17 @@ assembly "Caja automática de 3 marchas" {
     ranuras = cut dentro h 21 mm at [0, 0, 26.3] mm
     vacio = cut cylinder d 95 mm h 18.2 mm at [0, 0, 51.3] mm
     r = add gear module 1.25 mm teeth 72 h 12 mm gap 0.1 mm internal outer 97 mm turn 2.5 deg at [0, 0, 56.5] mm
-    cubo = add revolve [[6, 47.3], [14, 47.3], [14, 52], [6, 52]] mm at [0, 0, 0]
+    cubo = add revolve [[6, 47.3], [14, 47.3], [14, 51.8], [6, 51.8]] mm at [0, 0, 0]
     paso = cut cylinder d 13.3 mm h 7 mm at [0, 0, 46] mm
-    aro = cut revolve [[47, 28.2], [49.1, 28.2], [49.1, 29.5], [47, 29.5]] mm at [0, 0, 0]
+    aro = cut revolve [[47, 28.2], [49.2, 28.2], [49.2, 29.5], [47, 29.5]] mm at [0, 0, 0]
   }
 
   piece clip_a "Anillo elástico del embrague de avance" {
     supply buy
     color "#8d939c"
-    material steel
+    material steel_hard
     aro = add revolve [[46.2, 0], [49, 0], [49, 1.2], [46.2, 1.2]] mm at [0, 0, 0]
-    corte = cut box [14, 9, 3.2] mm at [47, 0, -1] mm
+    corte = cut box [14, 15, 3.2] mm at [47, 0, -1] mm
   }
 
   piece piston_av "Pistón del embrague de avance" {
@@ -273,15 +282,15 @@ assembly "Caja automática de 3 marchas" {
     supply make
     color "#8d939c"
     material steel
-    e = add revolve [[0, 52.9], [8, 52.9], [8, 101.2], [9.9, 101.2], [9.9, 105.3], [9.7, 105.3], [9.7, 113], [7.5, 113], [7.5, 150], [0, 150]] mm at [0, 0, 0]
+    e = add revolve [[0, 52.9], [9.9, 52.9], [9.9, 105.4], [7.5, 105.4], [7.5, 150], [0, 150]] mm at [0, 0, 0]
     piloto = cut cylinder d 8.5 mm h 15 mm at [0, 0, 52] mm
     aro_d = circle d 24 mm
-    plano_a = polygon sides 6 across 13.6 mm
+    plano_a = polygon sides 6 across 17 mm
     fuera_a = minus aro_d plano_a
     hex_a = cut fuera_a h 3.4 mm at [0, 0, 52.8] mm
     plano_b = polygon sides 6 across 17 mm
     fuera_b = minus aro_d plano_b
-    hex_b = cut fuera_b h 4.2 mm at [0, 0, 101.1] mm
+    hex_b = cut fuera_b h 4.3 mm at [0, 0, 101.2] mm
     plano_c = polygon sides 6 across 12.9 mm
     fuera_c = minus aro_d plano_c
     hex_c = cut fuera_c h 14.1 mm at [0, 0, 136] mm
@@ -294,7 +303,7 @@ assembly "Caja automática de 3 marchas" {
     material petg
     p = add cylinder d 84 mm h 4 mm at [0, 0, 52] mm
     pilar = add cylinder d 11 mm h 13 mm at [[16.5, 28.579, 55.99], [-33, 0, 55.99], [16.5, -28.579, 55.99]] mm
-    hex_d = polygon sides 6 across 13.8 mm
+    hex_d = polygon sides 6 across 17.2 mm
     hex = cut hex_d h 8 mm at [0, 0, 50] mm
     bulones = cut cylinder d 8 mm h 3.3 mm at [[31.875, 0, 52.9], [-15.937, 27.605, 52.9], [-15.938, -27.605, 52.9]] mm
     roscas = cut cylinder d 3.3 mm h 10 mm at [[16.5, 28.579, 59.01], [-33, 0, 59.01], [16.5, -28.579, 59.01]] mm
@@ -306,7 +315,7 @@ assembly "Caja automática de 3 marchas" {
     material petg
     p = add cylinder d 84 mm h 3 mm at [0, 0, 69] mm
     paso = cut cylinder d 41.2 mm h 8 mm at [0, 0, 66] mm
-    bulones = cut cylinder d 8 mm h 5 mm at [[31.875, 0, 68], [-15.937, 27.605, 68], [-15.938, -27.605, 68]] mm
+    bulones = cut cylinder d 8 mm h 3.2 mm at [[31.875, 0, 68], [-15.937, 27.605, 68], [-15.938, -27.605, 68]] mm
     avellanado_0 = cut revolve [[0, 68.5], [2.2, 68.5], [2.2, 69.5], [4.6, 72.01], [0, 72.01]] mm at [16.5, 28.579, 0] mm
     avellanado_1 = cut revolve [[0, 68.5], [2.2, 68.5], [2.2, 69.5], [4.6, 72.01], [0, 72.01]] mm at [-33, 0, 0] mm
     avellanado_2 = cut revolve [[0, 68.5], [2.2, 68.5], [2.2, 69.5], [4.6, 72.01], [0, 72.01]] mm at [16.5, -28.579, 0] mm
@@ -334,8 +343,8 @@ assembly "Caja automática de 3 marchas" {
     color "#7d6bb0"
     material petg
     p = add cylinder d 84 mm h 3 mm at [0, 0, 97] mm
-    paso = cut cylinder d 16.5 mm h 7 mm at [0, 0, 95] mm
-    bulones = cut cylinder d 8 mm h 5 mm at [[31.875, 0, 96], [-15.937, 27.605, 96], [-15.938, -27.605, 96]] mm
+    paso = cut cylinder d 20.3 mm h 7 mm at [0, 0, 95] mm
+    bulones = cut cylinder d 8 mm h 3.2 mm at [[31.875, 0, 96], [-15.937, 27.605, 96], [-15.938, -27.605, 96]] mm
     avellanado_0 = cut revolve [[0, 96.5], [2.2, 96.5], [2.2, 97.5], [4.6, 100.01], [0, 100.01]] mm at [16.5, 28.579, 0] mm
     avellanado_1 = cut revolve [[0, 96.5], [2.2, 96.5], [2.2, 97.5], [4.6, 100.01], [0, 100.01]] mm at [-33, 0, 0] mm
     avellanado_2 = cut revolve [[0, 96.5], [2.2, 96.5], [2.2, 97.5], [4.6, 100.01], [0, 100.01]] mm at [16.5, -28.579, 0] mm
@@ -353,13 +362,21 @@ assembly "Caja automática de 3 marchas" {
     ventanas = cut cylinder d 16 mm h 8 mm at [[30, 0, 99], [15, 25.981, 99], [-15, 25.981, 99], [-30, 0, 99], [-15, -25.981, 99], [15, -25.981, 99]] mm
   }
 
+  piece separador "Separador del rodamiento trasero" {
+    supply make
+    color "#8d939c"
+    material steel
+    s = add revolve [[7.6, 105.45], [10, 105.45], [10, 112.95], [7.6, 112.95]] mm at [0, 0, 0]
+  }
+
   piece brida "Brida de salida" {
     supply make
     color "#b0534f"
     material steel
-    b = add revolve [[0, 136], [13, 136], [13, 140], [28, 140], [28, 146], [0, 146]] mm at [0, 0, 0]
+    b = add revolve [[0, 122.05], [9.2, 122.05], [9.2, 135.5], [13, 135.5], [13, 140], [28, 140], [28, 146], [0, 146]] mm at [0, 0, 0]
     hex_d = polygon sides 6 across 13.1 mm
-    hex = cut hex_d h 12 mm at [0, 0, 135] mm
+    hex = cut hex_d h 11.1 mm at [0, 0, 135.9] mm
+    paso = cut cylinder d 15.2 mm h 15 mm at [0, 0, 121] mm
     agujeros = cut cylinder d 5.5 mm h 8 mm at [[14.849, 14.849, 139], [-14.849, 14.849, 139], [-14.849, -14.849, 139], [14.849, -14.849, 139]] mm
   }
 
@@ -370,11 +387,11 @@ assembly "Caja automática de 3 marchas" {
     r = add gear module 1.25 mm teeth 21 h 12 mm gap 0.1 mm bore 8.3 mm at [0, 0, 0]
   }
 
-  piece bulon "Bulón de satélite 8x19" {
+  piece bulon "Bulón de satélite 8x18" {
     supply make
     color "#8d939c"
     material steel
-    b = add cylinder d 8 mm h 18.8 mm at [0, 0, 0] mm
+    b = add cylinder d 8 mm h 18.1 mm at [0, 0, 0] mm
   }
 
   piece tornillo_p "Tornillo avellanado M4x12" {
@@ -436,6 +453,7 @@ assembly "Caja automática de 3 marchas" {
   place eje_in at [0, 0, 95 mm] dir x
   place volante at [0, 0, 95 mm] dir x
   place cubo_in at [0, 0, 95 mm] dir x
+  place arandela at [0, 0, 95 mm] dir x
   place tambor at [0, 0, 95 mm] dir x
   place piston_dir at [0, 0, 95 mm] dir x
   place acero_dir at [10.3, 0, 95] mm dir x as ad0
@@ -468,6 +486,7 @@ assembly "Caja automática de 3 marchas" {
   place porta_t at [0, 0, 95 mm] dir x
   place porta_t2 at [0, 0, 95 mm] dir x
   place corona_t at [0, 0, 95 mm] dir x
+  place separador at [0, 0, 95 mm] dir x
   place brida at [0, 0, 95 mm] dir x
   place satelite at [56.5, 31.875, 95] mm dir x turn 0 deg as sd0
   place bulon at [53, 31.875, 95] mm dir x as bd0
@@ -535,6 +554,7 @@ assembly "Caja automática de 3 marchas" {
   joint u_reten_t = fixed carcasa reten_t
   joint u_volante = fixed eje_in volante
   joint u_cubo_in = fixed eje_in cubo_in
+  joint u_arandela = fixed carcasa arandela
   joint u_tambor = fixed sol tambor
   joint u_piston_dir = fixed sol piston_dir
   joint u_ad0 = fixed sol ad0
@@ -563,6 +583,7 @@ assembly "Caja automática de 3 marchas" {
   joint u_porta_d2 = fixed eje_out porta_d2
   joint u_porta_t2 = fixed porta_t porta_t2
   joint u_corona_t = fixed eje_out corona_t
+  joint u_separador = fixed eje_out separador
   joint u_brida = fixed eje_out brida
   joint u_bd0 = fixed eje_out bd0
   joint u_tpd0 = fixed eje_out tpd0

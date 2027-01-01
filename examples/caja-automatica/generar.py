@@ -165,33 +165,34 @@ def piston(pid: str, title: str, r1: float, r2: float, z0: float, z1: float, by:
 
 
 def clip(pid: str, title: str, r1: float, r2: float, wide: float) -> None:
-    piece(pid, title, [ring("aro", r1, r2, 0, wide), f"corte = cut box [14, 9, {n(wide + 2)}] mm at [{n(r2 - 2)}, 0, -1] mm"], None, STEEL, "steel", "buy", place="")
+    piece(pid, title, [ring("aro", r1, r2, 0, wide), f"corte = cut box [14, 15, {n(wide + 2)}] mm at [{n(r2 - 2)}, 0, -1] mm"], None, STEEL, "steel_hard", "buy", place="")
 
 
 CLIP = 1.2
 # ================= Entrada =================
 HEX_IN = 12.9
 piece("eje_in", "Eje de entrada", [
-    turned("e", [(0, -46), (7.5, -46), (7.5, 30), (6.4, 30), (6.4, 52.6), (4.0, 52.6), (4.0, 66), (0, 66)]),
+    turned("e", [(0, -46), (7.5, -46), (7.5, -2.95), (8.3, -2.95), (8.3, 0), (7.5, 0), (7.5, 30), (6.4, 30), (6.4, 52.6), (4.0, 52.6), (4.0, 66), (0, 66)]),
     f"plano_d = polygon sides 6 across {n(HEX_IN)} mm", "aro_d = circle d 20 mm", "fuera = minus aro_d plano_d",
     "hex_cubo = cut fuera h 10 mm at [0, 0, 20] mm", "hex_volante = cut fuera h 16 mm at [0, 0, -46.01] mm",
     "rosca = cut cylinder d 4.2 mm h 14 mm at [0, 0, -46.01] mm",
 ], None, STEEL, "steel", "make")
 piece("volante", "Volante de entrada, en el sitio del convertidor", [
-    turned("v", [(0, -44), (14, -44), (14, -40), (50, -40), (50, -31), (14, -31), (14, -30.3), (0, -30.3)]), hexagon("hex", HEX_IN + 0.2, -45, -29, "cut"),
+    turned("v", [(0, -44), (14, -44), (14, -40), (50, -40), (50, -31), (14, -31), (14, -28), (9.2, -28), (9.2, -10.05), (0, -10.05)]), hexagon("hex", HEX_IN + 0.2, -45, -30.05, "cut"), cyl("paso", 7.6, -30.1, -9, "cut"),
     f"aligera = cut cylinder d 20 mm h 12 mm at {spots(32, 6, -41)}",
 ], "eje_in", INPUT, "steel", "make")
 piece("cubo_in", "Cubo de entrada", [
     f"estria = {rim(HUB, HUB_TIP, NH, WH)}", "c = add estria h 33 mm at [0, 0, 11] mm", cyl("hueco", 26.8, 10, 45, "cut"),
-    turned("disco", [(0, 20.5), (13, 20.5), (13, 24), (27.5, 24), (27.5, 28), (13, 28), (13, 30), (0, 30)]), hexagon("hex", HEX_IN + 0.2, 19, 31, "cut"),
+    turned("disco", [(0, 20.5), (13, 20.5), (13, 24), (27.5, 24), (27.5, 28), (13, 28), (13, 31), (9.5, 31), (9.5, 47.1), (0, 47.1)]), hexagon("hex", HEX_IN + 0.2, 19, 30.05, "cut"), cyl("paso", 6.55, 30, 48, "cut"),
 ], "eje_in", INPUT, "petg")
 
 # ================= Tambor del sol =================
+piece("arandela", "Arandela de empuje de bronce", [ring("a", 17.3, 23, 0.1, 1.9)], "carcasa", "#b5813a", "brass", "buy")
 piece("tambor", "Tambor del sol", [
-    f"fuera = {rim(BT, BL, NB, WB)}", "zona_freno = add fuera h 17 mm at [0, 0, 2] mm", cyl("c", BT, 18.9, 79),
+    f"fuera = {rim(BT - 1, BL, NB, WB)}", "zona_freno = add fuera h 17 mm at [0, 0, 2] mm", cyl("c", BT, 2, 79),
     f"dentro = {rim(DR, DG, ND, WD)}", "ranuras = cut dentro h 74 mm at [0, 0, 6] mm",
     ring("nucleo", 17 + FREE, 21.0, 2, 18.5), cyl("paso", 17 + FREE, 1, 7, "cut"),
-    ring("aro_1", DR - 0.5, DG, 24.5, 24.5 + CLIP + 0.1, "cut"), ring("aro_2", DR - 0.5, DG, 72.2, 73.5, "cut"), ring("aro_3", DR - 0.5, DG, 76.5, 77.8, "cut"),
+    ring("aro_1", DR - 0.5, DG + 0.1, 24.5, 24.5 + CLIP + 0.1, "cut"), ring("aro_2", DR - 0.5, DG + 0.1, 72.2, 73.5, "cut"), ring("aro_3", DR - 0.5, DG + 0.1, 76.5, 77.8, "cut"),
 ], "sol", DRUM, "petg")
 piston("piston_dir", "Pistón del embrague directo", 21.2, DR - 0.2, 6.2, 10.1, "sol", (32.5, 46.0), True)
 steel_z, lined_z, end = stack(10.3, "sfsfsfB")
@@ -208,15 +209,15 @@ piece("campana", "Campana del sol", [
 ], "sol", DRUM, "petg")
 Z1, Z2 = 56.5, 84.5  # dónde empieza cada juego de ruedas
 GEAR = f"gear module {n(M)} mm teeth"
-piece("sol", "Sol común", [f"r = add {GEAR} {S} h {n(Z2 + W - Z1)} mm gap 0.1 mm bore 20 mm at [0, 0, {n(Z1)}] mm"], None, DRUM, "nylon")
-piece("casquillo", "Casquillo de bronce 16x20x12", [ring("c", 8.05, 10.0, 0, 12)], None, "#b5813a", "brass", "buy", place="")
+piece("sol", "Sol común", [f"r = add {GEAR} {S} h {n(Z2 + W - Z1)} mm gap 0.1 mm bore 24 mm at [0, 0, {n(Z1)}] mm"], None, DRUM, "nylon")
+piece("casquillo", "Casquillo de bronce 20x24x12", [ring("c", 9.95, 12.0, 0, 12)], None, "#b5813a", "brass", "buy", place="")
 copies("casquillo", [("casquillo_1", Z1), ("casquillo_2", Z2 + W - 12)], "sol")
 
 # ================= Corona delantera, con el tambor de avance =================
 piece("corona_d", "Corona delantera con tambor de avance", [
     cyl("c", RR + 3, 27.3, Z1 + W), f"dentro = {rim(RR, RG, NR, WR)}", "ranuras = cut dentro h 21 mm at [0, 0, 26.3] mm",
     cyl("vacio", RR, 51.3, Z1 + W + 1, "cut"), f"r = add {GEAR} {R} h {n(W)} mm gap 0.1 mm internal outer {n(2 * RR + 2)} mm turn 2.5 deg at [0, 0, {n(Z1)}] mm",
-    ring("cubo", 6.0, 14, 47.3, 52), cyl("paso", 6.4 + FREE, 46, 53, "cut"), ring("aro", RR - 0.5, RG, 28.2, 29.5, "cut"),
+    ring("cubo", 6.0, 14, 47.3, 51.8), cyl("paso", 6.4 + FREE, 46, 53, "cut"), ring("aro", RR - 0.5, RG + 0.1, 28.2, 29.5, "cut"),
 ], None, RING, "petg")
 clip("clip_a", "Anillo elástico del embrague de avance", RR - 1.3, RG - 0.1, CLIP)
 copies("clip_a", [("clip_a1", 28.25)], "corona_d")
@@ -228,11 +229,11 @@ assert end <= 43.5, end
 piston("piston_av", "Pistón del embrague de avance", 14.4, RR - 0.2, end + 0.2, 47.2, "corona_d", (32.5, 46.0), False)
 
 # ================= Salida: portasatélites delantero, corona trasera y eje =================
-HEX_A, HEX_B, HEX_C = 13.6, 17.0, 12.9
+HEX_A, HEX_B, HEX_C = 17.0, 17.0, 12.9
 piece("eje_out", "Eje de salida", [
-    turned("e", [(0, 52.9), (8, 52.9), (8, 101.2), (9.9, 101.2), (9.9, 105.3), (9.7, 105.3), (9.7, L + 3), (7.5, L + 3), (7.5, 150), (0, 150)]),
+    turned("e", [(0, 52.9), (9.9, 52.9), (9.9, 105.4), (7.5, 105.4), (7.5, 150), (0, 150)]),
     cyl("piloto", 4.0 + FREE, 52, 67, "cut"), "aro_d = circle d 24 mm",
-    *[x for k, across, z, h in (("a", HEX_A, 52.8, 3.4), ("b", HEX_B, 101.1, 4.2), ("c", HEX_C, 136, 14.1)) for x in (
+    *[x for k, across, z, h in (("a", HEX_A, 52.8, 3.4), ("b", HEX_B, 101.2, 4.3), ("c", HEX_C, 136, 14.1)) for x in (
         f"plano_{k} = polygon sides 6 across {n(across)} mm", f"fuera_{k} = minus aro_d plano_{k}", f"hex_{k} = cut fuera_{k} h {n(h)} mm at [0, 0, {n(z)}] mm")],
     "rosca = cut cylinder d 4.2 mm h 14 mm at [0, 0, 136.01] mm",
 ], None, STEEL, "steel", "make")
@@ -243,25 +244,26 @@ def carrier(front: str, rear: str, title: str, z: float, by: str, color: str, fi
     """Jaula de tres satélites: placa con pilares, placa de cierre, bulones y tornillos."""
     piece(front, f"{title}, placa con pilares", [cyl("p", RP, z - 4.5, z - 0.5), cyl("pilar", 5.5, 0, W + 1.0, at=spots(33, NP, z - 0.5 - 0.01, 60)), *first,
         cyl("bulones", 4.0, 0, 3.3, "cut", spots(A, NP, z - 3.6)), cyl("roscas", 1.65, 0, 10, "cut", spots(33, NP, z + W + 0.5 - 9.99, 60))], by, color, "petg")
-    piece(rear, f"{title}, placa de cierre", [cyl("p", RP, z + W + 0.5, z + W + 3.5), *second, cyl("bulones", 4.0, 0, 5, "cut", spots(A, NP, z + W - 0.5)),
+    piece(rear, f"{title}, placa de cierre", [cyl("p", RP, z + W + 0.5, z + W + 3.5), *second, cyl("bulones", 4.0, 0, 3.2, "cut", spots(A, NP, z + W - 0.5)),
         *[f"avellanado_{k} = cut revolve [[0, {n(z + W)}], [2.2, {n(z + W)}], [2.2, {n(z + W + 1.0)}], [4.6, {n(z + W + 3.51)}], [0, {n(z + W + 3.51)}]] mm at [{n(polar(33, k, NP, 60)[0])}, {n(polar(33, k, NP, 60)[1])}, 0] mm" for k in range(NP)]], by or front, color, "petg")
 
 
 carrier("porta_d", "porta_d2", "Portasatélites delantero", Z1, "eje_out", OUT, hexagon("hex", HEX_A + 0.2, 50, 58, "cut"), [cyl("paso", 20.6, 66, 74, "cut")])
 carrier("porta_t", "porta_t2", "Portasatélites trasero", Z2, "", LOW,
     [ring("plato", 30, BT, Z2 - 4.5, Z2 - 0.5), ring("tambor", DR, BT, Z2 - 4.5, 106), f"lleno = {rim(BT - 1, BL, NB, WB)}", f"centro = circle d {n(2 * DR + 2)} mm", "fuera = minus lleno centro", "zona = add fuera h 18.5 mm at [0, 0, 87.5] mm", cyl("paso", 20.6, 78, 86, "cut")],
-    [cyl("paso", 8 + FREE, 95, 102, "cut")])
+    [cyl("paso", 9.9 + FREE, 95, 102, "cut")])
 piece("corona_t", "Corona trasera con plato de salida", [
     cyl("c", RR + 3, Z2, 105.3), cyl("vacio", RR, Z2 - 1, 101.3, "cut"), f"r = add {GEAR} {R} h {n(W)} mm gap 0.1 mm internal outer {n(2 * RR + 2)} mm turn 2.5 deg at [0, 0, {n(Z2)}] mm",
     hexagon("hex", HEX_B + 0.2, 100, 107, "cut"), f"ventanas = cut cylinder d 16 mm h 8 mm at {spots(30, 6, 99)}",
 ], "eje_out", OUT, "petg")
+piece("separador", "Separador del rodamiento trasero", [ring("s", 7.6, 10.0, 105.45, L + 2.95)], "eje_out", STEEL, "steel", "make")
 piece("brida", "Brida de salida", [
-    turned("b", [(0, 136), (13, 136), (13, 140), (28, 140), (28, 146), (0, 146)]), hexagon("hex", HEX_C + 0.2, 135, 147, "cut"), f"agujeros = cut cylinder d 5.5 mm h 8 mm at {spots(21, 4, 139, 45)}",
+    turned("b", [(0, L + 12.05), (9.2, L + 12.05), (9.2, 135.5), (13, 135.5), (13, 140), (28, 140), (28, 146), (0, 146)]), hexagon("hex", HEX_C + 0.2, 135.9, 147, "cut"), cyl("paso", 7.6, L + 11, 136, "cut"), f"agujeros = cut cylinder d 5.5 mm h 8 mm at {spots(21, 4, 139, 45)}",
 ], "eje_out", OUT, "steel", "make")
 
 # ================= Satélites =================
 piece("satelite", "Satélite", [f"r = add {GEAR} {P} h {n(W)} mm gap 0.1 mm bore 8.3 mm at [0, 0, 0]"], None, "#d8c24a", "nylon", place="")
-piece("bulon", "Bulón de satélite 8x19", [cyl("b", 4.0, 0, 18.8)], None, STEEL, "steel", "make", place="")
+piece("bulon", "Bulón de satélite 8x18", [cyl("b", 4.0, 0, 18.1)], None, STEEL, "steel", "make", place="")
 piece("tornillo_p", "Tornillo avellanado M4x12", ["t = add screw M4 length 12 mm head flat tapped at [0, 0, 0]"], None, DARK, "steel", "buy", place="")
 for side, z, back, front in (("d", Z1, "eje_out", "porta_d"), ("t", Z2, "porta_t", "porta_t")):
     for k in range(NP):
