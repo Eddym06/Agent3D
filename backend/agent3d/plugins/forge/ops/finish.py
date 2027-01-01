@@ -14,7 +14,7 @@ from nanocct.NCollection import NCollection_List__TopoDS_Shape as ShapeList
 from ....core.errors import A3DError
 from ...retouch import solid
 from .. import bind as b
-from ..body import Body, Root, adopt, center, combine, named, volume
+from ..body import Body, Root, _inner_point, adopt, center, combine, named, volume
 from ..engine import Engine
 from ..evaluate import Wrong
 from ..registry import Field, op
@@ -141,7 +141,7 @@ def chamfer(e: Engine, step: str, a: Any) -> str:
 
 
 @op("hollow", "Vacía la pieza y deja una pared. Va antes de lo que tenga que quedar macizo", [Field("wall", "size", "Grosor de la pared", True, bare=True), Field("open", "faces", "Caras que quedan abiertas")],
-    BLOCK + "hueco = hollow 2 mm open pie.top", {"new": "las caras de dentro"})
+    BLOCK + "hueco = hollow 2 mm open pie.top", {"new": "todas las caras de dentro", "bottom": "la de dentro de pie.bottom: el fondo. Cada una se llama como la de fuera"})
 def hollow(e: Engine, step: str, a: Any) -> str:
     e.need("hollow")
     if e.body.mesh:
@@ -170,8 +170,39 @@ def hollow(e: Engine, step: str, a: Any) -> str:
     if not e.quick:
         _unfolded(shape, "Prueba con una pared más fina, o vacía antes de añadir lo que sobresale.")
     # Por sitio y no por historial: en un vaciado `Modified` puede dar también la cara de dentro.
-    e.body = adopt(e.body, shape, step)
+    was, e.body = e.body, adopt(e.body, shape, step)
+    e.body = _insides(was, e.body, step, a.wall)
     return f"Vacía con pared de {a.wall:g} mm".replace(".", ",")
+
+
+def _insides(was: Body, now: Body, step: str, wall: float) -> Body:
+    """Cada cara de dentro se llama como la de fuera que tiene enfrente, a una pared de distancia: `hueco.bottom` es el fondo. Si dos pasos dan el mismo nombre, hace falta decir de cuál: `hueco.pie.bottom`."""
+    outer = [(f, r.names, f.bounding_box(optimal=False)) for r in was.roots for f in r.faces]
+    found: dict[int, set[str]] = {}
+    owners: dict[str, set[str]] = {}
+    for i, r in enumerate(now.roots):
+        if f"{step}|new" not in r.names or len(r.faces) != 1:
+            continue
+        inner = _inner_point(r.faces[0])
+        normal = np.array(tuple(r.faces[0].normal_at(inner)))
+        p = np.array(tuple(inner)) - normal * wall
+        for f, names, box in outer:
+            if (p < np.array(tuple(box.min)) - 1e-3).any() or (p > np.array(tuple(box.max)) + 1e-3).any():
+                continue
+            if f.distance_to(tuple(p)) < 1e-3 and float(np.array(tuple(f.normal_at(tuple(p)))) @ normal) < -0.999:
+                found.setdefault(i, set()).update(names)
+    for _, names, _ in outer:  # También las que quedaron abiertas: si `top` era de dos pasos, `hueco.top` no dice de cuál
+        for n in names:
+            own, label = n.split("|", 1)
+            owners.setdefault(label, set()).add(own)
+    roots = list(now.roots)
+    for i, names in found.items():
+        mine = set()
+        for n in names:
+            own, label = n.split("|", 1)
+            mine |= {f"{step}|{own}.{label}"} | ({f"{step}|{label}"} if len(owners[label]) == 1 and label != "new" else set())
+        roots[i] = Root(roots[i].names | mine, roots[i].center, roots[i].faces)
+    return Body(now.shape, tuple(roots), now.sheet)
 
 
 @op("draft", "Inclina paredes, para que la pieza salga de un molde", [Field("angle", "angle", "Inclinación", True, bare=True), Field("faces", "faces", "Qué paredes", True), Field("from", "face", "Cara plana que no cambia de tamaño", True)],

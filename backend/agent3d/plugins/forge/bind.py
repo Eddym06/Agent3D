@@ -603,6 +603,9 @@ def bind(word: str, terms: list[Any], fields: tuple[Field, ...], scope: Scope, e
             given[f.name] = True if node is None else convert(f, node, scope)
         except Wrong as w:
             hint = w.hint
+            if isinstance(t, s.Name) and t.id == f.name and t.id in scope.values and isinstance(node, s.Name) and node.id in table:
+                # `hole d on c.top` con una medida llamada d: la palabra abrió el campo, no dio el valor
+                raise Wrong(f"«{t.id}» es aquí el nombre de un campo de «{word}», y tu medida se llama igual.", f"Escribe {word} {t.id} {t.id} {node.id} …, o ponle a la medida otro nombre, como {t.id}_eje.") from None
             if "le falta la unidad" in w.message and isinstance(node, s.Bin) and node.op == "/":
                 hint = f"«{s.show(node)}» divide una medida entre otra y se queda sin unidad: quítasela al divisor."
             raise Wrong(f"en «{f.name}», {w.message}", hint) from None

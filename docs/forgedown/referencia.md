@@ -48,7 +48,7 @@ Vacía la pieza y deja una pared. Va antes de lo que tenga que quedar macizo.
 | `wall` | Grosor de la pared. Longitud mayor que 0 | obligatorio; sin nombre |
 | `open` | Caras que quedan abiertas. Caras, unidas con + |  |
 
-Caras: `new`, las caras de dentro.
+Caras: `new`, todas las caras de dentro; `bottom`, la de dentro de pie.bottom: el fondo. Cada una se llama como la de fuera.
 
 ```
 pie = add box [40, 30, 10] mm at [0, 0, 0]

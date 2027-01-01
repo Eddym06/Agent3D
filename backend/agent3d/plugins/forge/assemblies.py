@@ -60,7 +60,7 @@ def told(r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, s
     size = _outer(r)
     said = [{k: v for k, v in {"name": j.name, "type": j.type, "parent": j.parent, "child": j.child,
                                 "limits": list(j.limits) if j.limits else None, "limits2": list(j.limits2) if j.limits2 else None,
-                                "motor": j.motor.model_dump(exclude_none=True) if j.motor else None}.items() if v is not None} for j in r.joints]
+                                "motor": j.motor.model_dump(exclude_none=True) if j.motor else None, "spring": j.spring.model_dump() if j.spring else None}.items() if v is not None} for j in r.joints]
     out: dict[str, Any] = {**unfinished.told(r), "size": [round(float(v), 3) for v in size], "volume_mm3": round(sum(p.body.volume for p in r.pieces), 2), "params": r.params, "pieces": pieces,
                            "joints": said}
     if r.fits:
@@ -103,13 +103,15 @@ def _without(told: dict[str, Any], names: set[str]) -> dict[str, Any]:
 
 
 def _joint(j: engine.JointOut, jid: str, ids: dict[str, str], shift: np.ndarray, was: Joint | None) -> Joint:
-    """La junta de una unión. Lo que el diseño no dice (motor, rozamiento) se conserva."""
+    """La junta de una unión. Lo que el diseño no dice (motor, muelle, rozamiento) se conserva."""
     spot, axis = shift[:3, :3] @ np.array(j.origin) + shift[:3, 3], shift[:3, :3] @ np.array(j.axis)
     said = {"name": j.name, "type": j.type, "parent": ids[j.parent], "child": ids[j.child], "origin": tuple(float(x) for x in spot), "axis": tuple(float(x) for x in axis),
             "limits": Limits(lower=j.limits[0], upper=j.limits[1]) if j.limits else None,
             "limits2": Limits(lower=j.limits2[0], upper=j.limits2[1]) if j.limits2 else None}
     if j.motor is not None:
         said["motor"] = j.motor.model_copy(update={"enabled": bool(was and was.motor and was.motor.enabled)})
+    if j.spring is not None:
+        said["spring"] = j.spring
     kept = was.model_dump(exclude={*said, "id", "value"}) if was and was.type == j.type else {}
     return Joint(id=jid, **said, **kept)
 

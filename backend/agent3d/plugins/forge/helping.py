@@ -46,7 +46,7 @@ RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly
   param nombre = 40 mm in 20..80 "Etiqueta"  medida que se puede cambiar. También: param talla = M4 of [M3, M4, M5]
   let nombre = fórmula o lista  valor calculado
   nombre = operación valores campo valor …  un paso. Al final puede llevar «when alto > 50 mm»
-  must mass < 60 g "motivo"  se comprueba: volume, area, mass (con material), size.x, size.y, size.z o tus medidas
+  must mass < 60 g "motivo"  se comprueba: volume, area, mass (con material), wall (la pared más fina, medida por muestras), size.x, size.y, size.z o tus medidas
   material aluminum · color "#3366cc" · supply print|buy|cut|make
   finish {looks}  solo el aspecto
   // comentario
@@ -131,6 +131,7 @@ UNIONES. fixed, revolute, slider, ball y cylindrical. ball lleva su punto (at o 
   joint r = ball base bola at [0, 0, 10] mm limits -30 deg to 30 deg
   joint c = cylindrical base eje on base.eje.side limits -90 deg to 90 deg slide 0 mm to 8 mm
 MOTOR. En una unión móvil: motor torque 2 Nm speed 60 deg/s (giros) o motor force 20 N speed 30 mm/s (avances). Dice qué motor lleva, apagado: se enciende en la junta. Una rótula o una unión fija no lo admiten.
+MUELLE. También en la unión: spring 0.5 N/mm rest -8 mm (avances) o spring 0.01 Nm/deg rest -20 deg (giros). Empuja siempre hacia rest, donde no hace fuerza; 0 es la posición de montaje. Con rest más allá del tope queda precargado: limits 0 mm to 10 mm spring 0.5 N/mm rest -8 mm empuja ya con 4 N en reposo. Para gatillos, pinzas, pulsadores y retornos.
 ENGRANAR Y COLOCAR. Mesh coloca la pieza B engranada con A, con distancia entre ejes y giro inicial calculados (también corona interior y desplazamiento de perfil):
   mesh malla = entrada.rueda intermedio.grande [turn 0 deg]
   place salida on gear intermedio.pinon with salida.rueda

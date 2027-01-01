@@ -6275,5 +6275,18 @@
 "Las dos medidas salen del centro de la cara; tiene que caer sobre ella, no en un agujero.": "Both measures start at the centre of the face; the point must land on it, not in a hole.",
 "las piezas «{0}» y «{1}» se cortan: se solapan unos {2} mm³{3}.": "parts “{0}” and “{1}” collide: they overlap by about {2} mm³{3}.",
 "las piezas «{0}» y «{1}» se cortan: se solapan {2} mm³{3}.": "parts “{0}” and “{1}” collide: they overlap by {2} mm³{3}.",
-", en una zona de [{0}] mm alrededor de [{1}] mm": ", in an area of [{0}] mm around [{1}] mm"
+", en una zona de [{0}] mm alrededor de [{1}] mm": ", in an area of [{0}] mm around [{1}] mm",
+"No dio tiempo a medir las paredes de {0} piezas: compruébalas con verify.run.": "There was no time to measure the walls of {0} parts: check them with verify.run.",
+"{0}: pared de {1} mm cerca de [{2}] mm de la pieza. Impresa pide 0,8 mm, dos líneas de una boquilla de 0,4. Engrósala; si es a propósito, dilo con una regla must wall en su pieza.": "{0}: {1} mm wall near [{2}] mm of the part. Printed, it needs 0.8 mm, two lines of a 0.4 nozzle. Thicken it; if it is on purpose, say so with a must wall rule in its piece.",
+"«{0}» es aquí el nombre de un campo de «{1}», y tu medida se llama igual.": "“{0}” is the name of a field of “{1}” here, and your measure has the same name.",
+"Ejemplo: spring 0.5 N/mm rest -8 mm en un slider, o spring 0.01 Nm/deg rest -20 deg en un giro. «rest» es donde no empuja; sin él, la posición de montaje.": "Example: spring 0.5 N/mm rest -8 mm on a slider, or spring 0.01 Nm/deg rest -20 deg on a hinge. “rest” is where it does not push; without it, the assembly position.",
+"un muelle va en una unión que gira o avanza en una dirección.": "a spring goes on a joint that turns or slides in one direction.",
+"la dureza del muelle va en {0} en una unión {1}.": "spring stiffness is given in {0} on a {1} joint.",
+"la dureza del muelle tiene que ser mayor que 0.": "spring stiffness must be greater than 0.",
+"Campos: on, axis, at, limits a to b, slide a to b, motor torque|force … speed … y spring … rest ….": "Fields: on, axis, at, limits a to b, slide a to b, motor torque|force … speed … and spring … rest ….",
+"Se puede medir volume, area, mass, wall, size.x, size.y y size.z.": "You can measure volume, area, mass, wall, size.x, size.y and size.z.",
+"falta la dureza del muelle.": "the spring stiffness is missing.",
+"Solo pesos y muelles en reposo: sin aceleración ni rozamiento. La peor postura se busca por muestreo.": "Static weights and springs only: no acceleration or friction. The worst pose is found by sampling.",
+"Un muelle necesita una junta que gire o avance en una dirección.": "A spring needs a joint that turns or slides in one direction.",
+"Muelle muy duro para lo poco que pesa lo que mueve: {0}. Vibra más deprisa que el paso de cálculo y se ha amortiguado: dónde acaba y con cuánta fuerza, vale; cómo rebota, no.": "Spring too stiff for how little the moving part weighs: {0}. It vibrates faster than the calculation step and has been damped: where it ends up and with how much force is valid; how it bounces is not."
 }

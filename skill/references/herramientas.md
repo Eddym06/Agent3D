@@ -688,6 +688,9 @@ Crea una junta entre dos piezas, o entre una pieza y el suelo, tal como están c
   - `stiffness` (número; mín. 0): Ganancia proporcional
   - `damping` (número; mín. 0): Ganancia derivativa
   - `enabled` (sí/no)
+- `spring` (objeto): Muelle: gatillos, pinzas, retornos
+  - `stiffness`* (número; mín. 0): N·m por grado en giros, N/mm en avances
+  - `rest` (número): Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N
 
 `joints({"do": "create", "type": "revolute", "parent": "p_base", "child": "p_puerta", "face": {"part": "p_base", "face": "f_1a2b3c4d"}})`  
 `joints({"do": "create", "type": "slider", "parent": "p_guia", "child": "p_carro", "origin": [0, 0, 24], "axis": [1, 0, 0], "limits": {"lower": 0, "upper": 80}})`  
@@ -714,7 +717,7 @@ Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo g
 ### joints(do="hold")
 *Esfuerzo para sostenerse* · consulta
 
-Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento.
+Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales, sus muelles y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento.
 
 - `loads` (lista de objeto): Lo que lleva encima, además de su peso
   - `part`* (texto): Pieza que la lleva
@@ -801,7 +804,7 @@ Busca en la geometría dónde podría ir una junta entre dos piezas: cilindros c
 ### joints(do="update")
 *Editar junta* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y `parent` aceptan null para quitarlos.
+Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `spring`, `axis2` y `parent` aceptan null para quitarlos.
 
 - `joint`* (texto)
 - `name` (texto)
@@ -829,9 +832,13 @@ Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y
   - `stiffness` (número; mín. 0): Ganancia proporcional
   - `damping` (número; mín. 0): Ganancia derivativa
   - `enabled` (sí/no)
+- `spring` (objeto): Envía null para quitarlo
+  - `stiffness`* (número; mín. 0): N·m por grado en giros, N/mm en avances
+  - `rest` (número): Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N
 
 `joints({"do": "update", "joint": "j_1a2b3c4d", "limits": {"lower": -90, "upper": 90}})`  
 `joints({"do": "update", "joint": "j_1a2b3c4d", "motor": {"kind": "velocity", "target": 360, "max_force": 2}})`  
+`joints({"do": "update", "joint": "j_1a2b3c4d", "spring": {"stiffness": 0.5, "rest": -8}})`  
 
 ## Simular movimiento
 

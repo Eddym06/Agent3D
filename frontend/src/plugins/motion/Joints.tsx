@@ -247,6 +247,19 @@ function MotorFields({ joint, kind, save }: { joint: Joint; kind: string; save: 
   );
 }
 
+function SpringFields({ joint, kind, save }: { joint: Joint; kind: string; save: (p: object) => void }) {
+  const s = joint.spring ?? null;
+  return (
+    <>
+      <Field label={t("motion.spring")} hint={t("motion.springHint")}>{(id) => <Switch id={id} checked={!!s} onChange={(on) => save({ spring: on ? { stiffness: kind === "r" ? 0.01 : 0.5, rest: 0 } : null })} />}</Field>
+      {s && <>
+        <Field label={t("motion.stiffness")}>{(id) => <NumberInput id={id} value={s.stiffness} min={0.0001} digits={4} unit={kind === "r" ? "N·m/°" : "N/mm"} onCommit={(stiffness) => save({ spring: { ...s, stiffness } })} />}</Field>
+        <Field label={t("motion.rest")} hint={t("motion.restHint")}>{(id) => <NumberInput id={id} value={s.rest ?? 0} unit={unitOf(kind)} onCommit={(rest) => save({ spring: { ...s, rest } })} />}</Field>
+      </>}
+    </>
+  );
+}
+
 export function JointEditor() {
   const doc = useStore((s) => s.document);
   const id = useMotion((s) => s.joint);
@@ -285,6 +298,7 @@ export function JointEditor() {
       ))}
       {kinds && <>
         {joint.type !== "ball" && <MotorFields joint={joint} kind={kinds[0]!} save={save} />}
+        {joint.type !== "ball" && <SpringFields joint={joint} kind={kinds[0]!} save={save} />}
         <Field label={t("motion.friction")} hint={t("motion.frictionHint")}>{(fid) => <NumberInput id={fid} value={joint.friction ?? 0} min={0} digits={4} unit={friction} onCommit={(v) => save({ friction: v })} />}</Field>
         <Field label={t("motion.damping")}>{(fid) => <NumberInput id={fid} value={joint.damping ?? 0} min={0} digits={4} unit={damping} onCommit={(v) => save({ damping: v })} />}</Field>
       </>}

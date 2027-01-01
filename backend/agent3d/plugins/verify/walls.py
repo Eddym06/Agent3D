@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -40,11 +41,9 @@ def _split(mesh: MeshData, edge: float, limit: int = 6_000) -> tuple[np.ndarray,
     return tri[order], owner[order]
 
 
-def thin_walls(mesh: MeshData, limit: float, samples: int = 1500) -> tuple[list[Wall], float | None]:
-    """(paredes más finas que `limit`, espesor mínimo medido en toda la pieza)."""
-    low, high = mesh.positions.min(axis=0), mesh.positions.max(axis=0)
-    diagonal = float(np.linalg.norm(high - low))
-    tri, owner = _split(mesh, max(diagonal / 18, 2 * limit))
+def _measured(mesh: MeshData, edge: float, samples: int) -> tuple[Solid, np.ndarray, np.ndarray, np.ndarray]:
+    """(malla partida, cara de cada triángulo, triángulo de cada muestra, su espesor)."""
+    tri, owner = _split(mesh, edge)
     ids = [f[0] for f in mesh.faces]
     start, count = np.searchsorted(owner, np.arange(len(ids))), np.bincount(owner, minlength=len(ids))
     ranges = [(ids[i], int(start[i]) * 3, int(count[i]) * 3) for i in range(len(ids))]
@@ -53,7 +52,44 @@ def thin_walls(mesh: MeshData, limit: float, samples: int = 1500) -> tuple[list[
     solid.face_of = np.arange(len(tri))  # Cada triángulo hace de cara: así la medida dice en cuál cayó.
     keep = solid.area > 1e-10
     solid.area = np.where(keep, solid.area, 0)
-    where, thick = thickness(solid, int(np.clip(1.5e7 / len(tri), 350, samples)))
+    return solid, owner, *thickness(solid, int(np.clip(1.5e7 / len(tri), 350, samples)))
+
+
+SPOT = 15.0  # mm² de pared fina para contarla: las rebabas y los picos de una letra son menos
+
+
+def least_wall(mesh: MeshData, crossings: Callable[[np.ndarray, np.ndarray], list[float]] | None = None, samples: int = 800) -> tuple[float, np.ndarray] | None:
+    """El grosor de la pared más fina que ocupa al menos `SPOT` (o un 2 % de una pieza pequeña), y un punto en medio de ella. Sale de muestras: lo que es más pequeño no cuenta.
+    `crossings` da los cortes de una recta con la forma exacta: con ella se quita el error de la malla en las paredes curvas."""
+    low, high = mesh.positions.min(axis=0), mesh.positions.max(axis=0)
+    solid, _, where, thick = _measured(mesh, float(np.linalg.norm(high - low)) / 18, samples)
+    skip = min(sum(count >= 3 for _, _, count in mesh.faces), len(thick) // 2)  # Las primeras van una por cara, no por área
+    where, thick = where[skip:], thick[skip:]
+    area = float(solid.area.sum())
+    need = max(3, int(np.ceil(min(SPOT, 0.02 * area) / area * len(thick))))
+    order = np.argsort(thick)
+    if len(order) < need or not np.isfinite(thick[order[need - 1]]):
+        return None
+    i = order[need - 1]
+    got, normal = float(thick[i]), solid.normal[where[i]]
+    middle = solid.tri[where[i]].mean(axis=0) - normal * got / 2
+    if crossings is not None:
+        try:
+            cuts = crossings(middle, normal)
+        except Exception:
+            cuts = []
+        up, down = [t for t in cuts if t > 0], [-t for t in cuts if t < 0]
+        if up and down and abs(min(up) + min(down) - got) < 0.1 * got + 0.05:
+            got = min(up) + min(down)
+    return got, middle
+
+
+def thin_walls(mesh: MeshData, limit: float, samples: int = 1500) -> tuple[list[Wall], float | None]:
+    """(paredes más finas que `limit`, espesor mínimo medido en toda la pieza)."""
+    low, high = mesh.positions.min(axis=0), mesh.positions.max(axis=0)
+    diagonal = float(np.linalg.norm(high - low))
+    ids = [f[0] for f in mesh.faces]
+    solid, owner, where, thick = _measured(mesh, max(diagonal / 18, 2 * limit), samples)
     if not np.isfinite(thick).any():
         return [], None
     thinnest = float(thick[np.isfinite(thick)].min())

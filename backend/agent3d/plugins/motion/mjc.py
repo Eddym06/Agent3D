@@ -306,6 +306,29 @@ def _add_joint(body: mujoco.MjsBody, j: Joint, com: np.ndarray, flip: bool, dt: 
         if lim[i]:
             item.limited, item.range = 1, [lim[i].lower * unit, lim[i].upper * unit]
             item.solref_limit, item.solimp_limit = hard, [0.95, 0.99, 1e-4, 0.5, 2]
+        if j.spring and i == 0:
+            if lim[i]:  # La precarga de un muelle empuja siempre contra el tope: con el de las demás, una pieza de 2 g se le mete medio milímetro
+                item.solimp_limit = [0.9995, 0.9999, 1e-4, 0.5, 2]
+            item.stiffness, item.springref = [j.spring.stiffness / unit, 0, 0], j.spring.rest * unit
+
+
+def _calm_springs(b: Built) -> None:
+    """Un muelle muy duro en una pieza de gramos oscila más deprisa que el paso de cálculo y saltaría por los aires: se frena lo justo para que no pase, y se dice."""
+    sprung = [jm for jm in b.joints if jm.joint.spring and not jm.ball]
+    if not sprung:
+        return
+    dt = float(b.model.opt.timestep)
+    full = np.zeros((b.model.nv, b.model.nv))
+    mujoco.mj_fullM(b.model, b.data, full)
+    seen, stiff = moved_inertia(b, full), []
+    for jm in sprung:
+        dof = jm.dof[0]
+        k = float(b.model.jnt_stiffness[b.model.dof_jntid[dof]])
+        if k * dt**2 > 0.1 * seen[jm.joint.id]:
+            b.model.dof_damping[dof] += k * dt
+            stiff.append(f"«{jm.joint.name}»")
+    if stiff:
+        b.notes.append(f"Muelle muy duro para lo poco que pesa lo que mueve: {', '.join(stiff[:6])}. Vibra más deprisa que el paso de cálculo y se ha amortiguado: dónde acaba y con cuánta fuerza, vale; cómo rebota, no.")
 
 
 def _touching(doc: Document, store: GeometryStore, a: str, b: str, pose: dict[str, np.ndarray]) -> bool:
@@ -780,6 +803,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
             built.refresh()
         mujoco.mj_forward(built.model, built.data)
     _tune_motors(built, motors, dt)
+    _calm_springs(built)
     at = {jm.joint.id: jm.dof[0] for jm in maps}
     built.losses = [(tid, at[j], arm * lost, float(built.model.dof_frictionloss[at[j]])) for tid, j, arm, lost in losses if j in at]
     return built

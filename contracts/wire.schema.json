@@ -1493,6 +1493,17 @@
      "description": "Nombre o ruta en el STEP; null = suelo",
      "title": "Parent"
     },
+    "spring": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Spring"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
     "type": {
      "enum": [
       "fixed",
@@ -1519,7 +1530,8 @@
     "limits2",
     "damping",
     "friction",
-    "motor"
+    "motor",
+    "spring"
    ],
    "title": "InputJoint",
    "type": "object"
@@ -2089,6 +2101,18 @@
      "description": "Pieza base; null = suelo",
      "title": "Parent"
     },
+    "spring": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Spring"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Muelle que la devuelve a su sitio. En cylindrical, pin_slot y planar, del primer grado de libertad"
+    },
     "type": {
      "enum": [
       "fixed",
@@ -2123,6 +2147,7 @@
     "damping",
     "friction",
     "motor",
+    "spring",
     "value"
    ],
    "title": "Joint",
@@ -2879,6 +2904,30 @@
     "ext"
    ],
    "title": "Session",
+   "type": "object"
+  },
+  "Spring": {
+   "additionalProperties": false,
+   "description": "Un muelle en la junta: empuja hacia `rest` con tanta más fuerza cuanto más lejos está.",
+   "properties": {
+    "rest": {
+     "default": 0.0,
+     "description": "Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N",
+     "title": "Rest",
+     "type": "number"
+    },
+    "stiffness": {
+     "description": "N·m por grado en giros, N/mm en avances",
+     "exclusiveMinimum": 0,
+     "title": "Stiffness",
+     "type": "number"
+    }
+   },
+   "required": [
+    "stiffness",
+    "rest"
+   ],
+   "title": "Spring",
    "type": "object"
   },
   "Step": {
