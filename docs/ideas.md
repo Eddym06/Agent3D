@@ -29,7 +29,7 @@ Se pone un objetivo (aguantar 5 kg, no doblarse más de 2 mm, menos de 40 g) y A
 La ESP32 o el Arduino se conecta por USB y se ven juntos lo que hace y lo que decía la simulación: pines, sensores y posición de los servos. Con las diferencias se corrigen los modelos. Solo lee; no maneja máquinas. Necesita una placa de verdad para probarse.
 
 ## 4. Pruebas que se repiten solas
-Se escribe «debe aguantar 5 kg», «debe girar 90°», «no puede pesar más de 200 g», y cada cambio las vuelve a comprobar y avisa de lo que dejó de cumplirse. Hoy existen las reglas `must` de un diseño y los requisitos, también de resistencia y de función. Falta que abarquen la electrónica y el programa.
+Se escribe «debe aguantar 5 kg», «debe girar 90°», «no puede pesar más de 200 g», y cada cambio las vuelve a comprobar y avisa de lo que dejó de cumplirse. Hoy existe una parte: las reglas `must` dentro de un diseño. Falta que abarquen resistencia, movimiento, electrónica y programa.
 
 ## 5. El diseño en tu mesa, a tamaño real
 Con el móvil o unas gafas, para juzgar tamaño y comodidad. three.js ya trae lo necesario para el navegador. Necesita un aparato para probarse.

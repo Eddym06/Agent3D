@@ -29,7 +29,6 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 
 ### Simular
 - **Movimiento** con física en vivo: se agarra una pieza y se tira de ella; la IA puede tirar a la vez.
-- **Pruebas de función** (`checks`, clase `function`): se guarda un movimiento y lo que tiene que pasar en él (recorrido, fuerza, apriete, que no resbale, que suelte), se repite las veces que se pida y cuenta en la prueba final. Falta la pantalla para crearlas: hoy las escribe la IA. Los dientes se mueven por su acople, así que un fallo de engrane no sale aquí.
 - **Resistencia:** estática, con contacto entre 2 y 5 piezas, muelles y clips, vibraciones, pandeo, calor, fatiga (orden de magnitud) y cargas sacadas de un movimiento.
 - **Deformación al imprimir**, con más de veinte plásticos: calcula, compensa la pieza y la cuenta en los ajustes ([deformacion-impresion.md](deformacion-impresion.md)).
 - **Electrónica:** Arduino Uno, Mega y Leonardo, ESP32 (con S3, C3 y P4), STM32 (Blue Pill y Black Pill) y el chip de la Raspberry Pi Pico emulados con su programa real en C++, unidos al circuito, a los motores y a la física. Placas de KiCad encendidas en tiempo real, con cámara térmica ([simulacion-pcb.md](simulacion-pcb.md), [esp32.md](esp32.md), [stm32.md](stm32.md), [pico.md](pico.md)).
@@ -46,7 +45,6 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - Vista sencilla y avanzada, en español e inglés, en claro y oscuro. Los avisos del servidor también se ven en inglés.
 - **Celular** (`phone.open`): código QR, el modelo sobre una mesa con la cámara y la Demo. **Realidad virtual** en el navegador.
 - **Varias IA** a la vez, tres como máximo y con papeles ([varias-ia.md](varias-ia.md)).
-- **Proyectos entre versiones:** lo guardado con un Agent3D anterior se abre, y lo de uno más nuevo dice que hay que actualizar en vez de darlo por dañado ([arquitectura](architecture.md)).
 - **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio, que se ofrece al volver.
 - **Instalador de Windows** en un solo archivo, sin firmar.
 - **Licencia** AGPL-3.0, con créditos en el botón pequeño de arriba a la derecha ([NOTICE.md](../NOTICE.md)).
