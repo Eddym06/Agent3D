@@ -46,7 +46,7 @@ RULES = """ForgeDown describe una pieza en texto, o varias que encajan: assembly
   param nombre = 40 mm in 20..80 "Etiqueta"  medida que se puede cambiar. También: param talla = M4 of [M3, M4, M5]
   let nombre = fórmula o lista  valor calculado
   nombre = operación valores campo valor …  un paso. Al final puede llevar «when alto > 50 mm»
-  must mass < 60 g "motivo"  se comprueba: volume, area, mass (con material), wall (la pared más fina, medida por muestras), size.x, size.y, size.z o tus medidas
+  must mass < 60 g "motivo"  se comprueba: volume, area, mass (con material), wall (pared más fina), size.x, size.y, size.z o tus medidas
   material aluminum · color "#3366cc" · supply print|buy|cut|make
   finish {looks}  solo el aspecto
   // comentario

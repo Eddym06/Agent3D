@@ -141,7 +141,7 @@ def chamfer(e: Engine, step: str, a: Any) -> str:
 
 
 @op("hollow", "Vacía la pieza y deja una pared. Va antes de lo que tenga que quedar macizo", [Field("wall", "size", "Grosor de la pared", True, bare=True), Field("open", "faces", "Caras que quedan abiertas")],
-    BLOCK + "hueco = hollow 2 mm open pie.top", {"new": "todas las caras de dentro", "bottom": "la de dentro de pie.bottom: el fondo. Cada una se llama como la de fuera"})
+    BLOCK + "hueco = hollow 2 mm open pie.top", {"new": "todas las caras de dentro", "bottom": "el fondo. Cada una, como la de fuera"})
 def hollow(e: Engine, step: str, a: Any) -> str:
     e.need("hollow")
     if e.body.mesh:
