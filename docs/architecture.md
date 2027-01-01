@@ -12,6 +12,13 @@
 - **Document** (se guarda y se deshace) y **Session** (vista compartida, no se deshace).
 - **Unidades:** mm, grados, kg, kg/m³, N, N·m, MPa, s. Z arriba. Cuaterniones `[x, y, z, w]`. Poses absolutas. MuJoCo usa `[w, x, y, z]` y metros: convierte en la frontera.
 - **.a3d:** ZIP con `manifest.json`, `geometria.step`, `mallas/<geometría>.a3dm`, `anotaciones/`, `resultados/`. Al abrir se valida todo y nunca se ejecuta contenido del proyecto.
+- **El formato:** el `.a3d` lleva un número, `SCHEMA_VERSION` en `core/models.py`. Lo de números anteriores se abre siempre; lo de uno más nuevo dice «actualiza Agent3D». Súbelo cada vez que cambie lo
+  que se guarda, aunque solo sea un campo nuevo; `agent3d contracts` lo exige, porque `contracts/formatos.json` guarda la huella de cada número. Tres pasos:
+  1. Con el código de antes, guarda un proyecto pequeño que use lo último de ese formato en `backend/tests/data/formatos/vN.a3d`. Una prueba abre todos.
+  2. Sube el número y ejecuta `agent3d contracts` y `pnpm contract`.
+  3. Si quitas un campo o le cambias el nombre, convierte lo viejo en `Project._load` antes de validarlo.
+
+  La huella no ve lo que un plugin guarda en `ext`. Ahí, súbelo si un Agent3D anterior daría una respuesta equivocada al no entenderlo.
 - **Entrada de CAD:** STEP + JSON según `contracts/input.schema.json`. Ejemplo en `examples/prensa/`.
 
 ## Varias IA a la vez

@@ -464,13 +464,17 @@ class Project:
             version = data.get("version") if isinstance(data, dict) else None
             if isinstance(version, int) and version > SCHEMA_VERSION:
                 raise A3DError("a3d_newer", "El proyecto se guardó con una versión más nueva de Agent3D.",
-                               hint="Actualiza Agent3D para abrirlo.")
+                               hint="Actualiza Agent3D para abrirlo.", details={"format": version, "reads_up_to": SCHEMA_VERSION})
             manifest = Manifest.model_validate(data)
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise A3DError("a3d_corrupt", "manifest.json no se puede leer.", hint=ANOTHER) from exc
         except ValidationError as exc:
-            raise A3DError("a3d_invalid", "manifest.json no cumple el formato.",
-                           details=[{"at": ".".join(map(str, e["loc"])), "error": e["msg"]} for e in exc.errors()[:20]]) from exc
+            errors = exc.errors()
+            details = [{"at": ".".join(map(str, e["loc"])), "error": e["msg"]} for e in errors[:20]]
+            if all(e["type"] == "extra_forbidden" for e in errors):  # Nada está mal: solo hay campos de más, como en un proyecto hecho mientras se desarrollaba
+                raise A3DError("a3d_newer", "El proyecto trae datos que esta versión de Agent3D no conoce.",
+                               hint="Lo normal es que se guardara con una más nueva: actualiza Agent3D para abrirlo.", details=details) from exc
+            raise A3DError("a3d_invalid", "manifest.json no cumple el formato.", details=details) from exc
         doc = manifest.document
         damaged = mend_ext(doc)
         check_document(doc)

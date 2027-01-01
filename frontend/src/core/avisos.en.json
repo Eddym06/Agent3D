@@ -5172,6 +5172,8 @@
 "making.get dice en `options` qué procesos sirven.": "making.get says in `options` which processes work.",
 "mallas/{0}.a3dm": "meshes/{0}.a3dm",
 "manifest.json no cumple el formato.": "manifest.json does not follow the format.",
+ "El proyecto trae datos que esta versión de Agent3D no conoce.": "The project has data this version of Agent3D does not know.",
+ "Lo normal es que se guardara con una más nueva: actualiza Agent3D para abrirlo.": "It was most likely saved with a newer one: update Agent3D to open it.",
 "manifest.json no se puede leer.": "manifest.json cannot be read.",
 "mapa de alturas": "height map",
 "material ni superficies exactas": "material or exact surfaces",
