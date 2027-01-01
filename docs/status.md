@@ -45,7 +45,6 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - Vista sencilla y avanzada, en español e inglés, en claro y oscuro. Los avisos del servidor también se ven en inglés.
 - **Celular** (`phone.open`): código QR, el modelo sobre una mesa con la cámara y la Demo. **Realidad virtual** en el navegador.
 - **Varias IA** a la vez, tres como máximo y con papeles ([varias-ia.md](varias-ia.md)).
-- **Proyectos entre versiones:** lo guardado con un Agent3D anterior se abre, y lo de uno más nuevo dice que hay que actualizar en vez de darlo por dañado ([arquitectura](architecture.md)).
 - **Trabajo sin guardar:** copia aparte a los pocos segundos de cada cambio, que se ofrece al volver.
 - **Instalador de Windows** en un solo archivo, sin firmar.
 - **Licencia** AGPL-3.0, con créditos en el botón pequeño de arriba a la derecha ([NOTICE.md](../NOTICE.md)).
