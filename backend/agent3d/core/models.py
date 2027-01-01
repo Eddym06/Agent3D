@@ -11,7 +11,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-SCHEMA_VERSION = 1
+# Número del formato .a3d. Se sube cada vez que cambia lo que se guarda, aunque solo sea un campo nuevo: un Agent3D anterior no lo entendería,
+# y con el número puede decir que hay que actualizar. `agent3d contracts` se niega a seguir si falta subirlo (docs/architecture.md, «El formato»).
+SCHEMA_VERSION = 2
 
 Vec3 = tuple[float, float, float]
 Quat = tuple[float, float, float, float]

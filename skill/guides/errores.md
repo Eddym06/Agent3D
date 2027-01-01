@@ -27,7 +27,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `file_not_found` | Mira `details` o `project_file(do="list_files")` |
 | `path_forbidden` | El archivo está fuera de las carpetas permitidas: hay que subirlo o añadir su carpeta a `AGENT3D_ROOTS` |
 | `a3d_corrupt`, `a3d_invalid`, `a3d_unsafe` | El proyecto está dañado o no es de fiar. Pide otra copia o el STEP original |
-| `a3d_newer` | Hace falta actualizar Agent3D |
+| `a3d_newer` | El proyecto está bien y este Agent3D es más viejo: hay que actualizarlo. No pidas otra copia |
 | `checkpoint_not_found` | Los puntos de control se pierden al cerrar el proyecto. Usa `project_history(do="undo")` |
 
 ## Importar
