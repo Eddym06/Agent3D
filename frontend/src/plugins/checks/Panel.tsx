@@ -27,6 +27,7 @@ function title(row: Row): string {
     case "mass": return t("checks.name.mass", { a: who(r.parts), n: shown(r.max_kg as number) });
     case "size": return t("checks.name.size", { a: who(r.parts), n: shown(r.max_mm as number[]) });
     case "assembles": return t("checks.name.assembles", { a: who(r.parts), n: shown(r.min_percent as number) });
+    case "function": return t(Number(r.repeat) > 1 ? "checks.name.functionLaps" : "checks.name.function", { n: (r.expect as unknown[] | undefined)?.length ?? 0, k: shown(r.repeat as number) });
     default: return t("checks.name.strength", { a: studies().find((s) => s.id === r.study)?.name ?? "?", n: shown(r.min_factor as number) });
   }
 }
@@ -126,7 +127,7 @@ export function ChecksPanel() {
       {!rows.length && !adding && <Empty title={t("checks.empty")}><p>{t("checks.emptyHint")}</p><Button icon={Plus} onClick={() => useChecks.setState({ adding: true })}>{t("checks.add")}</Button></Empty>}
       {rows.length > 0 && <>
         <ul className="checks-list" aria-label={t("checks.sum", counts)}>{rows.map((r) => <Item key={r.id} row={r} />)}</ul>
-        {rows.some((r) => ["no_clash", "clearance", "wall", "assembles"].includes(r.rule.kind)) && <Button variant={rows.some((r) => r.needs === "checks.run") ? "primary" : "default"} busy={busy} onClick={() => void measure(!rows.some((r) => r.needs === "checks.run"))}>{t(busy ? "checks.running" : "checks.again")}</Button>}
+        {rows.some((r) => ["no_clash", "clearance", "wall", "assembles", "function"].includes(r.rule.kind)) && <Button variant={rows.some((r) => r.needs === "checks.run") ? "primary" : "default"} busy={busy} onClick={() => void measure(!rows.some((r) => r.needs === "checks.run"))}>{t(busy ? "checks.running" : "checks.again")}</Button>}
         <p className="muted checks-note">{t("checks.note")}</p>
       </>}
     </>

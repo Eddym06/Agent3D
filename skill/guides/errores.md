@@ -76,6 +76,7 @@ Una edición rechazada no deja nada a medias: el proyecto queda como estaba.
 | `nothing_moves` | Todo está fijo. Quita un anclaje o cambia una junta `fixed` |
 | `too_many_pairs` | Une con juntas fijas lo que no se mueve entre sí, o usa `draft` |
 | `simulation_diverged` | Suele ser por piezas metidas unas en otras: `parts_check_collisions` |
+| `run_not_home`, `run_stale` | La simulación no sirve de prueba: vuelve las piezas a su montaje con `parts_place(do="reset")` y repítela |
 
 ## Pasos, guía, cables y escenas
 
