@@ -1,0 +1,66 @@
+forgedown 1
+// Modelo mínimo de las pruebas del simulador: los dos trenes Simpson con sus dientes, sin carcasa ni discos.
+assembly "Simpson mínimo" {
+  material pla // prueba de movimiento, todo igual
+  let m = 1.25 mm
+  let zr = 72
+  let zs = 30
+  let zp = 21
+  let w = 10 mm
+  let a = m * (zs + zp) / 2
+  must (zr + zs) / 3 == 34 "los tres satélites encajan repartidos"
+  must zr == zs + 2 * zp "la corona cierra"
+
+  piece entrada "Entrada" {
+    material steel
+    e = add cylinder d 60 mm h 12 mm at [0, 0, 0] }
+  piece sol "Sol común" {
+    r = add gear module m teeth zs h 2 * w + 10 mm gap 0.1 mm bore 17 mm at [0, 0, 0]
+  }
+  piece corona_d "Corona delantera" { r = add gear module m teeth zr h w gap 0.1 mm internal outer 102 mm at [0, 0, 0] }
+  piece corona_t "Corona trasera" { r = add gear module m teeth zr h w gap 0.1 mm internal outer 102 mm at [0, 0, 0] }
+  piece sat "Satélite" { r = add gear module m teeth zp h w gap 0.1 mm bore 8 mm at [0, 0, 0] }
+  piece salida "Salida y portasatélites delantero" {
+    eje = add cylinder d 16 mm h 50 mm at [0, 0, -9 mm]
+    plato = add cylinder d 80 mm h 4 mm at [0, 0, -9 mm]
+    pernos = add cylinder d 7.6 mm h 16 mm at [[a * cos(0 deg), a * sin(0 deg), -6 mm], [a * cos(120 deg), a * sin(120 deg), -6 mm], [a * cos(240 deg), a * sin(240 deg), -6 mm]]
+  }
+  piece porta "Portasatélites trasero" {
+    plato = add cylinder d 80 mm h 4 mm at [0, 0, w + 10 mm + w + 2 mm]
+    pernos = add cylinder d 7.6 mm h 13 mm at [[a * cos(0 deg), a * sin(0 deg), w + 10 mm], [a * cos(120 deg), a * sin(120 deg), w + 10 mm], [a * cos(240 deg), a * sin(240 deg), w + 10 mm]]
+    paso = cut cylinder d 17 mm h 20 mm at [0, 0, w + 10 mm + w]
+  }
+  piece base "Base" { p = add box [130, 130, 4] mm at [0, 0, 0] }
+  place base at [0, 0, -45 mm]
+  place salida at [0, 0, 0]
+  place entrada at [0, 0, -30 mm]
+  place sol at [0, 0, 0]
+  place corona_d at [0, 0, 0] turn 2.5 deg
+  place corona_t at [0, 0, w + 10 mm] turn 2.5 deg
+  place porta at [0, 0, 0]
+  place sat at [[a * cos(0 deg), a * sin(0 deg), 0 mm], [a * cos(120 deg), a * sin(120 deg), 0 mm], [a * cos(240 deg), a * sin(240 deg), 0 mm]] turn [0 deg, 120 deg, 240 deg] as sd
+  place sat at [[a * cos(0 deg), a * sin(0 deg), w + 10 mm], [a * cos(120 deg), a * sin(120 deg), w + 10 mm], [a * cos(240 deg), a * sin(240 deg), w + 10 mm]] turn [0 deg, 120 deg, 240 deg] as st
+
+  joint g_entrada = revolute base entrada axis z at [0, 0, 0]
+  joint g_salida = revolute base salida axis z at [0, 0, 0]
+  joint g_sol = revolute salida sol axis z at [0, 0, 0]
+  joint g_cd = revolute salida corona_d axis z at [0, 0, 0]
+  joint f_ct = fixed salida corona_t
+  joint g_porta = revolute salida porta axis z at [0, 0, 0]
+  joint d0 = revolute salida sd[0] on sd[0].r.bore
+  joint t0 = revolute porta st[0] on st[0].r.bore
+  couple ds0 = gear g_sol sol.r d0 sd[0].r
+  couple dc0 = gear d0 sd[0].r g_cd corona_d.r
+  couple tp0 = ratio g_porta t0 -zr / zp
+  joint d1 = revolute salida sd[1] on sd[1].r.bore
+  joint t1 = revolute porta st[1] on st[1].r.bore
+  couple ds1 = gear g_sol sol.r d1 sd[1].r
+  couple dc1 = gear d1 sd[1].r g_cd corona_d.r
+  couple tp1 = ratio g_porta t1 -zr / zp
+  joint d2 = revolute salida sd[2] on sd[2].r.bore
+  joint t2 = revolute porta st[2] on st[2].r.bore
+  couple ds2 = gear g_sol sol.r d2 sd[2].r
+  couple dc2 = gear d2 sd[2].r g_cd corona_d.r
+  couple tp2 = ratio g_porta t2 -zr / zp
+  couple trasero = ratio g_sol g_porta zs / (zr + zs)
+}

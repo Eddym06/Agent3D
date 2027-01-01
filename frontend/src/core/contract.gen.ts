@@ -37,6 +37,7 @@ export interface Wire {
   SectionPlane?: SectionPlane;
   Selection?: Selection;
   Session?: Session;
+  Spring?: Spring;
   Step?: Step;
   Stroke?: Stroke;
   Teeth?: Teeth;
@@ -424,6 +425,10 @@ export interface Joint {
    * Pieza base; null = suelo
    */
   parent: string | null;
+  /**
+   * Muelle que la devuelve a su sitio. En cylindrical, pin_slot y planar, del primer grado de libertad
+   */
+  spring: Spring | null;
   type: "fixed" | "revolute" | "slider" | "cylindrical" | "ball" | "planar" | "pin_slot";
   /**
    * Posición actual (grados o mm)
@@ -453,6 +458,16 @@ export interface Motor {
    * grados o mm; grados/s o mm/s; N·m o N, según `kind`
    */
   target: number;
+}
+export interface Spring {
+  /**
+   * Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N
+   */
+  rest: number;
+  /**
+   * N·m por grado en giros, N/mm en avances
+   */
+  stiffness: number;
 }
 export interface Material {
   color: string;
@@ -788,6 +803,7 @@ export interface InputJoint {
    * Nombre o ruta en el STEP; null = suelo
    */
   parent: string | null;
+  spring: Spring | null;
   type: "fixed" | "revolute" | "slider" | "cylindrical" | "ball" | "planar" | "pin_slot";
 }
 /**

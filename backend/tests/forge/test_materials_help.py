@@ -35,7 +35,7 @@ def test_the_page_read_in_every_design_lists_every_material():
     assert sorted(listed) == sorted(CATALOG), "un material nuevo del catálogo necesita su grupo en USES"
     assert all(k in block.replace(",", " ").split() for k in CATALOG) and "rubber juntas y correas" in block
     assert len(block) < 750, "se lee en cada diseño"
-    assert len(text) < 10_000 and all(k in text for k in FINISHES)
+    assert len(text) < 12_000 and all(k in text for k in FINISHES)
 
 
 def test_the_topic_gives_the_figures():

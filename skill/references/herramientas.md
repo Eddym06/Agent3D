@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 295 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 296 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -643,6 +643,22 @@ Pone en el menú «+» de la persona hasta cuatro cosas concretas que valdría l
 
 ## Juntas
 
+### joints(do="clutch")
+*Embrague o freno* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Crea, cambia o quita un embrague o un freno de fricción entre dos piezas que giran sobre el mismo eje, sin junta entre ellas. En motion_simulate se aprieta y suelta en marcha con `clutches`, o como caja automática con `shift`. Fuera de la física no mueve nada.
+
+- `clutch` (texto): El que se cambia; vacío = uno nuevo
+- `a` (texto): Pieza
+- `b` (texto): La otra pieza; en un freno, la carcasa. Vacío = suelo
+- `torque` (número; mín. 0): N·m que aguanta sin resbalar: caras × rozamiento × fuerza × radio medio
+- `name` (texto)
+- `on` (sí/no): Apretado al empezar
+- `remove` (sí/no; por defecto `false`)
+
+`joints({"do": "clutch", "a": "p_volante", "b": "p_disco", "torque": 2.5, "name": "Embrague"})`  
+`joints({"do": "clutch", "clutch": "c_1a2b3c4d", "on": true})`  
+
 ### joints(do="couple")
 *Acoplar juntas* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -688,6 +704,9 @@ Crea una junta entre dos piezas, o entre una pieza y el suelo, tal como están c
   - `stiffness` (número; mín. 0): Ganancia proporcional
   - `damping` (número; mín. 0): Ganancia derivativa
   - `enabled` (sí/no)
+- `spring` (objeto): Muelle: gatillos, pinzas, retornos
+  - `stiffness`* (número; mín. 0): N·m por grado en giros, N/mm en avances
+  - `rest` (número): Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N
 
 `joints({"do": "create", "type": "revolute", "parent": "p_base", "child": "p_puerta", "face": {"part": "p_base", "face": "f_1a2b3c4d"}})`  
 `joints({"do": "create", "type": "slider", "parent": "p_guia", "child": "p_carro", "origin": [0, 0, 24], "axis": [1, 0, 0], "limits": {"lower": 0, "upper": 80}})`  
@@ -714,7 +733,7 @@ Fija las juntas de tornillos, tuercas, arandelas, pasadores y rodamientos cuyo g
 ### joints(do="hold")
 *Esfuerzo para sostenerse* · consulta
 
-Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento.
+Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales, sus muelles y las cargas de `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento.
 
 - `loads` (lista de objeto): Lo que lleva encima, además de su peso
   - `part`* (texto): Pieza que la lleva
@@ -801,7 +820,7 @@ Busca en la geometría dónde podría ir una junta entre dos piezas: cilindros c
 ### joints(do="update")
 *Editar junta* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y `parent` aceptan null para quitarlos.
+Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `spring`, `axis2` y `parent` aceptan null para quitarlos.
 
 - `joint`* (texto)
 - `name` (texto)
@@ -829,9 +848,13 @@ Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y
   - `stiffness` (número; mín. 0): Ganancia proporcional
   - `damping` (número; mín. 0): Ganancia derivativa
   - `enabled` (sí/no)
+- `spring` (objeto): Envía null para quitarlo
+  - `stiffness`* (número; mín. 0): N·m por grado en giros, N/mm en avances
+  - `rest` (número): Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N
 
 `joints({"do": "update", "joint": "j_1a2b3c4d", "limits": {"lower": -90, "upper": 90}})`  
 `joints({"do": "update", "joint": "j_1a2b3c4d", "motor": {"kind": "velocity", "target": 360, "max_force": 2}})`  
+`joints({"do": "update", "joint": "j_1a2b3c4d", "spring": {"stiffness": 0.5, "rest": -8}})`  
 
 ## Simular movimiento
 
@@ -1006,6 +1029,22 @@ Simula el ensamble con física real desde la posición actual: gravedad, masas, 
 - `initial` (lista de objeto): Velocidades iniciales; las posiciones iniciales son las actuales
   - `joint`* (texto)
   - `velocity`* (número): Velocidad inicial, grados/s o mm/s
+- `clutches` (lista de objeto): Embragues de joints(do="clutch") que se aprietan o sueltan en marcha; los demás siguen como están
+  - `clutch`* (texto)
+  - `points`* (lista de objeto): Cuánto se aprieta en el tiempo, de 0 a 1
+    - `t`* (número; mín. 0): s
+    - `value`* (número; de 0 a 1)
+- `shift` (objeto): Caja automática: qué embragues lleva cada marcha y cuándo cambia
+  - `joint`* (texto): Junta cuya velocidad decide el cambio: la salida
+  - `input` (texto): Junta de entrada: con ella se mide la relación de cada marcha
+  - `gears`* (lista de objeto): En orden. Una sola = marcha fija
+    - `name`* (texto)
+    - `clutches` (lista de texto): Los que van apretados; los demás, sueltos
+    - `up` (número; mín. 0): Pasa a la siguiente desde esta velocidad de `joint`, grados/s
+    - `down` (número; mín. 0): Vuelve a la anterior por debajo de esta; menor que el `up` de la anterior
+  - `seconds` (número; de 0 a 5): Lo que tarda en apretar del todo
+  - `release` (número; de 0 a 5): Lo que tarda en soltar; vacío = la cuarta parte
+  - `start` (número; mín. 0): s que se queda en la primera de la lista
 - `stop_when` (lista de objeto): Termina antes si se cumple cualquiera
   - `joint`* (texto)
   - `channel` (`value` / `velocity` / `force` / `torque` / `motor`)
@@ -1131,7 +1170,7 @@ Cambia solo los campos enviados de un paso.
 ### steps(do="verify")
 *Comprobar pasos* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cuáles chocan, dónde (`at`, mm en el mundo), cuánto (`depth_mm`, `volume_mm3`) y a qué distancia del final. El solape que las piezas ya tienen montadas (roscas sin dibujar, ajustes a presión) se descuenta y se lista en `assembled_overlaps`. Límites: mira posiciones cada `step_mm`, usa mallas con error de décimas y no comprueba si caben la mano o la herramienta. No modifica los pasos.
+Recorre la trayectoria de cada paso contra las piezas colocadas antes y dice cuáles chocan, dónde (`at`, mm en el mundo), cuánto (`depth_mm`, `volume_mm3`) y a qué distancia del final. El solape que las piezas ya tienen montadas (roscas sin dibujar, ajustes a presión) se descuenta y se lista en `assembled_overlaps`. Un anillo elástico con acción snap se prueba cerrado o abierto lo que admiten su corte y su material: `elastic_rings` dice cuánto y con qué tensión. Límites: mira posiciones cada `step_mm`, usa mallas con error de décimas y no comprueba si caben la mano o la herramienta. No modifica los pasos.
 
 - `steps` (lista de texto): Pasos que comprobar; si falta, todos
 - `tolerance_mm` (número; de 0 a 5; por defecto `0.3`): Solape medio que se admite como ajuste u holgura de la malla
@@ -2572,7 +2611,7 @@ Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` m
 - `parts` (lista de texto): Ids de piezas
 - `groups` (lista de texto): Ids de grupos: se aplica a todas las piezas que contienen
 - `min_clearance` (número; de 0 a 10; por defecto `0.2`): mm por lado. Un hueco mayor que cero y menor que esto se avisa; tocarse es normal y no se avisa, y dos caras planas a 0,02 mm o menos cuentan como apoyadas
-- `min_wall` (número; de 0 a 50): mm. Vacío = 0,8 en piezas impresas (dos líneas de una boquilla de 0,4) y 0,5 en las demás
+- `min_wall` (número; de 0 a 50): mm. Vacío = dos líneas de la boquilla de tu impresora en piezas impresas (0,8 con una de 0,4) y 0,5 en las demás
 - `tolerance` (número; de 0 a 10; por defecto `0.05`): mm. Meterse menos que esto se toma como contacto, no como interferencia
 - `include_hidden` (sí/no; por defecto `false`): Incluir las piezas ocultas
 
@@ -2595,11 +2634,32 @@ Escribe algo que el diseño tiene que cumplir. Queda guardado con el proyecto y 
 `checks({"do": "add", "rule": {"kind": "clearance", "a": "p_1a2b3c4d", "b": "p_5e6f7a8b", "min_mm": 0.3}})`  
 `checks({"do": "add", "rule": {"kind": "strength", "study": "st_1a2b3c4d", "min_factor": 3, "max_move_mm": 0.5}})`  
 
+### checks(do="final")
+*Prueba final* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Dice si el diseño está listo: `answer` yes, no o unknown (algo no se pudo mirar; no es un sí: di qué falta). Junta choques, movimiento, resistencia, requisitos, montaje e impresión. Hazla al terminar; `needs` es el comando que resuelve lo que falta.
+
+- `calculate` (sí/no; por defecto `true`): false = no calcula la resistencia que falte, que puede tardar minutos
+
+`checks({"do": "final"})`  
+`checks({"do": "final", "calculate": false})`  
+
 ### checks(do="list")
 *Leer los requisitos* · consulta
 
 Requisitos del diseño con su estado: pass (se cumple), fail (no) o unknown (sin medir, desfasado o no se puede saber). `text` dice lo medido y `needs` qué comando falta para saberlo. Un unknown nunca se cuenta como cumplido.
 
+
+### checks(do="not_needed")
+*Quitar un apartado de la prueba final* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Quita de la prueba final un apartado que este diseño no necesita. Solo si lo dice la persona, nunca para que salga que sí.
+
+- `section`* (`geometry` / `movement` / `strength` / `requirements` / `assembly` / `print`): Apartado de la prueba final
+- `why` (texto): Por qué. null = volver a mirarlo
+
+`checks({"do": "not_needed", "section": "strength", "why": "Es un adorno, no lleva peso"})`  
+`checks({"do": "not_needed", "section": "strength"})`  
 
 ### checks(do="remove")
 *Quitar un requisito* · modifica el proyecto; se deshace con project_history(do="undo")
@@ -3403,26 +3463,6 @@ Exporta una cara o desplegado a DXF o SVG en mm. Visto desde fuera de la pieza, 
 
 `export({"do": "outline", "part": "p_1a2b3c4d"})`  
 `export({"do": "outline", "part": "p_1a2b3c4d", "format": "svg", "face": "f_9c8b7a6d"})`  
-
-## final
-
-### checks(do="final_report")
-*Leer la prueba final* · consulta
-
-La última prueba de checks(do="final"), guardada con el proyecto. `stale` = el diseño cambió después: no vale, repítela. `report` es null si nunca se hizo.
-
-
-### checks(do="final")
-*Prueba final* · acción sobre archivos o el historial; cálculo largo (trabajo)
-
-La última comprobación antes de dar un diseño por terminado, en una sola respuesta: `answer` = yes, no o unknown (no se pudo mirar). Mueve las juntas de tope a tope y con sus motores, y revisa requisitos (checks y las reglas del diseño), resistencia, pandeo, montaje e impresión. `stages` dice de cada uno pass, fail, unknown o none (no aplica), con `why`, y `needs`: el comando que lo arregla o que falta para saberlo (`could` solo lo mejora). Aprovecha los cálculos que siguen al día, también tu última motion_simulate; no cambia el diseño ni descarga nada. Un unknown no es un sí: complétalo o cuéntaselo al usuario tal cual, y nunca digas que el diseño es seguro.
-
-- `min_factor` (número; de 1 a 100; por defecto `2`): Factor de resistencia que se exige a un estudio sin requisito propio (checks(do="add"), kind strength)
-- `bed` (3 × número): Cama de la impresora, mm. Vacío = 256 × 256 × 256, supuesta
-- `force` (sí/no; por defecto `false`): Repetir también lo que sigue al día
-
-`checks({"do": "final"})`  
-`checks({"do": "final", "min_factor": 3, "bed": [220, 220, 250]})`  
 
 ## gestures
 

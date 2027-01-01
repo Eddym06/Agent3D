@@ -1,6 +1,5 @@
 /** El recorrido de una pieza larga: lo que manda el servidor, lo que se le pide y las cuentas para dibujarlo mientras se arrastra. */
 import type { Vec3 } from "../../core/scene";
-import { at as along, curve } from "../cables/path";
 
 export type Kind = "round" | "tube" | "flat" | "oval" | "square" | "rope" | "rect" | "hex" | "dshape" | "channel" | "angle";
 export type SizeName = "d" | "wide" | "thick" | "high" | "wall" | "r" | "strands" | "pitch";
@@ -15,7 +14,7 @@ export interface Route {
   closed: boolean; edge: boolean; bend: number | null; length: number | null; hang: boolean; points: Site[]; line: Vec3[];
   length_mm: number | null; min_radius_mm: number | null; locked: "along" | "formula" | "around" | null; bend_fixed: boolean; length_fixed: boolean;
 }
-/** Un sitio que se pide: uno que ya estaba (`keep`), con `at` en otro lado; uno nuevo; o una cara de otra pieza. */
+/** Un sitio que se pide: uno que ya estaba (`keep`), con `at` en otro lado; uno nuevo; o una cara de otra pieza, con el punto donde se soltó en los ejes de esa pieza. */
 export interface Spot { keep?: number; at?: Vec3; part?: string; face?: string }
 export interface RouteChange {
   step: string; points?: Spot[]; closed?: boolean; kind?: Kind; sizes?: Partial<Record<SizeName, number | number[]>>;
@@ -30,21 +29,25 @@ export const movable = (r: Route) => r.locked === null && !r.hang;
 const gap = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const mix = (a: Vec3, b: Vec3, u: number): Vec3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 
+const lengths = (line: Vec3[]) => { const run = [0]; for (let i = 1; i < line.length; i++) run.push(run[i - 1]! + gap(line[i - 1]!, line[i]!)); return run; };
+/** Por qué lugar de la línea pasa cada sitio. Cada uno se busca después del anterior: un recorrido puede pasar dos veces cerca del mismo lugar. */
+function stops(line: Vec3[], points: Vec3[], closed: boolean): number[] {
+  const where: number[] = [];
+  points.forEach((p, i) => {
+    let best = i ? where[i - 1]! : 0;
+    const end = i === points.length - 1 && !closed ? line.length - 1 : line.length - (points.length - i);
+    if (i === points.length - 1 && !closed) best = end;
+    else for (let k = best; k <= end; k++) if (gap(line[k]!, p) < gap(line[best]!, p) - 1e-6) best = k;
+    where.push(i ? Math.max(best, where[i - 1]!) : closed ? 0 : best);
+  });
+  return where;
+}
+
 /** El punto de la línea a medio camino entre cada dos sitios: ahí va el «+». Con el recorrido cerrado, también entre el último y el primero. */
 export function middles(r: Route): Vec3[] {
   const { line, points } = r;
   if (line.length < 2 || points.length < 2) return [];
-  const run = [0];
-  for (let i = 1; i < line.length; i++) run.push(run[i - 1]! + gap(line[i - 1]!, line[i]!));
-  const where: number[] = [];
-  points.forEach((p, i) => {
-    // Cada sitio se busca después del anterior: un recorrido puede pasar dos veces cerca del mismo lugar.
-    let best = i ? where[i - 1]! : 0;
-    const end = i === points.length - 1 && !r.closed ? line.length - 1 : line.length - (points.length - i);
-    if (i === points.length - 1 && !r.closed) best = end;
-    else for (let k = best; k <= end; k++) if (gap(line[k]!, p.at) < gap(line[best]!, p.at) - 1e-6) best = k;
-    where.push(i ? Math.max(best, where[i - 1]!) : r.closed ? 0 : best);
-  });
+  const run = lengths(line), where = stops(line, points.map((p) => p.at), r.closed);
   const spots = r.closed ? [...where, line.length - 1] : where;
   return spots.slice(1).map((b, i) => {
     const goal = (run[spots[i]!]! + run[b]!) / 2, k = Math.max(1, run.findIndex((v) => v >= goal)), span = run[k]! - run[k - 1]!;
@@ -52,17 +55,18 @@ export function middles(r: Route): Vec3[] {
   });
 }
 
-/** La línea de ahora mismo, sin esperar al servidor. Aproximada: no sabe por dónde sale de cada cara ni redondea esquinas. */
-export function sketch(points: Vec3[], r: Pick<Route, "closed" | "bend">): Vec3[] {
-  const ring = r.closed && points.length > 2;
-  if (r.bend !== null) return ring ? [...points, points[0]!] : points;
-  // Cerrada: se le da una vuelta de más por cada lado y se usa la del medio.
-  const n = points.length, c = curve(ring ? [...points, ...points, ...points, points[0]!] : points);
-  if (!c) return points;
-  const from = ring ? n : 0, to = ring ? 2 * n : c.h.length, out: Vec3[] = [];
-  for (let k = from; k < to; k++) for (let i = 0; i < 16; i++) out.push(along(c, k, i / 16).p);
-  out.push(along(c, to - 1, 1).p);
-  return out;
+/** La línea mientras se arrastra, sin esperar al servidor: la última exacta, llevada adonde van sus puntos. Así sale de cada cara como la pieza de verdad. */
+export function follow(r: Pick<Route, "line" | "closed">, from: Vec3[], to: Vec3[]): Vec3[] {
+  const { line } = r;
+  if (line.length < 2 || from.length < 2 || from.length !== to.length) return line;
+  const run = lengths(line), way = from.map((a, i): Vec3 => [to[i]![0] - a[0], to[i]![1] - a[1], to[i]![2] - a[2]]), where = stops(line, from, r.closed);
+  if (r.closed) { where.push(line.length - 1); way.push(way[0]!); }
+  let k = 0;
+  return line.map((p, i) => {
+    while (k < where.length - 2 && i > where[k + 1]!) k++;
+    const a = run[where[k]!]!, span = run[where[k + 1]!]! - a, d = mix(way[k]!, way[k + 1]!, span > 0 ? Math.min(1, Math.max(0, (run[i]! - a) / span)) : 1);
+    return [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+  });
 }
 
 /** El plano en que está el recorrido, si está en uno: arrastrar sin salirse de él es lo que se espera. */

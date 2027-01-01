@@ -24,7 +24,7 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **Memoria:** los cálculos de resistencia grandes miran antes si cabe lo que van a pedir; si no, esperan su turno o se niegan sin empezar.
 - **Entrada:** STEP con su JSON, STL, 3MF, URDF, SolidWorks (`cad.convert`) y placas de KiCad. **Salida:** STEP, STL, 3MF, DXF y SVG ([exportar.md](exportar.md)).
 - **Retoques y recetas** sobre un STEP: agujeros, redondeos, mover caras, partir con pasadores, roscas, texto. Si llega otra versión del STEP se conservan o se repiten.
-- **Prueba final** (`final.run`): mueve, revisa requisitos, resistencia, pandeo, montaje e impresión, y contesta una sola cosa: sí, no o no se pudo mirar, con el porqué de cada apartado. Lo que nadie miró no cuenta como bueno. En los ejemplos encuentra lo que ya se sabía de ellos: el husillo de la prensa y las posturas del brazo. No tiene pantalla: la pide y la cuenta la IA.
+- **Prueba final** (`checks.final`, y «Prueba final» en Revisar): junta choques y paredes, movimiento, resistencia y pandeo, requisitos, montaje e impresión, y contesta una sola cosa: sí, no o no se pudo mirar. Lo que nadie miró no cuenta como bueno ([informe](reports/prueba-final-2027-01-01.md)). Todavía no mira las reglas escritas en el propio diseño (`must`, `clear`, `reach`).
 - Juntas, medidas, notas con dibujo, versiones, cables que no atraviesan piezas, choques y recorridos.
 - **Armar:** pasos sin manos, con llaves, destornilladores e insertos; lista de materiales y guía para imprimir.
 
@@ -73,8 +73,8 @@ Todo lo de abajo está en `main` y se ha probado en un Windows 11 con Intel Arc.
 - **IA sin contexto:** con solo la skill y las herramientas completó 13 encargos, y en otra ronda 10 de 12; lo que falló se corrigió. Un pedal de SolidWorks de 29 piezas lo revisó y documentó DeepSeek por 0,11 $.
 - **Pantalla frente a datos:** los textos de los bancos se compararon con lo que da cada comando y coinciden ([auditoría](reports/auditoria-2026-12.md)).
 - Instalación desde cero siguiendo el README, en Linux.
-- **Instalador en un Windows limpio** (contenedor de Windows Server 2022, sin Python, Node ni bibliotecas de Microsoft): instalar, usar, actualizar y desinstalar. Se repite en GitHub cuando cambia (`scripts/instalador/probar.ps1`); el 31-12-2026 volvió a pasar con todo lo de `main` y la prueba final.
-- **Todas las pruebas, por grupos, el 31-12-2026:** en Windows (GitHub) pasan las cuatro tandas del servidor y la interfaz. En Linux también, salvo dos que solo valen en Windows (`test_installer`, por `SystemRoot`, y la que mide la memoria de un programa y sus hijos). Allí no estaban Gmsh, CalculiX ni los emuladores, y sus pruebas se saltan.
+- **Instalador en un Windows limpio** (contenedor de Windows Server 2022, sin Python, Node ni bibliotecas de Microsoft): instalar, usar, actualizar y desinstalar. Se repite en GitHub cuando cambia (`scripts/instalador/probar.ps1`); el 31-12-2026 volvió a pasar con lo que había en `main` ese día.
+- **Todas las pruebas, por grupos, el 31-12-2026, antes de la petición 32:** en Windows (GitHub) pasan las cuatro tandas del servidor y la interfaz. En Linux también, salvo dos que solo valen en Windows (`test_installer`, por `SystemRoot`, y la que mide la memoria de un programa y sus hijos). Allí no estaban Gmsh, CalculiX ni los emuladores, y sus pruebas se saltan.
 
 ## Sin comprobar
 - **Con cosas reales:** imprimir, cortar, montar, una placa con sus motores, unas barras de deformación, un celular con «Ver en mi mesa» y unas gafas.

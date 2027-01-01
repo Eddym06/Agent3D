@@ -1,6 +1,6 @@
 # Pendiente y futuro
 
-Actualizado el 31-12-2026. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
+Actualizado el 1-1-2027. Es la única lista completa de lo que falta. Los detalles están en los documentos enlazados; al terminar algo se quita de aquí y se cuenta en `docs/status.md`.
 
 **Quién:** *DeepSeek*, lo que se comprueba con cuentas. *Sonnet*, lo que hay que mirar, diseñar o usar. *Orquestador*, diseñar los encargos, revisar y unir. *Dueño*, decidir y probar con cosas reales.
 
@@ -12,26 +12,24 @@ La licencia AGPL-3.0 está puesta y Niko-Vanetti aceptó `CONTRIBUTING.md` por e
 **Componentes:** la tanda 3 está en `main`; la 4 sigue en otra sesión.
 
 ## Lo que falta para la 1.0
-Lista exacta al 31-12-2026. Lo demás de este documento puede ir después de la 1.0. Las ideas nuevas están en [ideas.md](ideas.md).
+Lista exacta al 1-1-2027. Lo demás de este documento puede ir después de la 1.0. Las ideas nuevas están en [ideas.md](ideas.md).
 
 **Se puede hacer sin el dueño**
-1. Prueba final única (`final.run`): hecha como comando, en la petición 31. Falta unirla.
-2. Todas las pruebas, por grupos y en GitHub, y el instalador en un Windows limpio: pasaron el 31-12-2026 ([status.md](status.md)). Se repiten sobre el código que se vaya a publicar.
+1. Prueba final única (`checks.final`): hecha, con su pantalla. Faltan dos cosas en `checks` y `verify`, que son de B (abajo, «Del análisis independiente»): que cuente las reglas del propio diseño, y que no invente paredes finas en piezas curvas.
+2. Todas las pruebas, por grupos y en GitHub, y el instalador en un Windows limpio: pasaron el 31-12-2026 ([status.md](status.md)), antes de la petición 32. El instalador hay que repetirlo; las pruebas se repiten sobre el código que se vaya a publicar.
 3. Subir el número de `0.1.0` a `1.0.0` (`backend/pyproject.toml`, `backend/agent3d/__init__.py` y `frontend/package.json`) y escribir las notas de la versión. Se hace al final, cuando no quede nada por unir.
 
 **Lo decide el dueño**
 1. Visto bueno al boceto de la pantalla de fotos. Sin ella la persona no puede dar el permiso y la IA no ve ninguna foto: o se programa, o la 1.0 sale sin fotos.
-2. Visto bueno al boceto de la pantalla de la prueba final. Sin ella funciona igual, pero solo la pide y la cuenta la IA.
-3. Si la 1.0 espera a la prueba a ciegas del brazo (la primera: 65 min, con nueve fallos ya arreglados) y a corregir sus dos choques al plegarse.
-4. Si la 1.0 espera a alguna prueba física, o sale diciendo que nada se ha impreso ni montado, como dice hoy `status.md`.
-5. Publicarla: etiqueta, instalador en GitHub y anuncio. El instalador va sin firmar y Windows avisa.
+2. Si la 1.0 espera a la prueba a ciegas del brazo (la primera: 65 min, con nueve fallos ya arreglados) y a corregir sus dos choques al plegarse.
+3. Si la 1.0 espera a alguna prueba física, o sale diciendo que nada se ha impreso ni montado, como dice hoy `status.md`.
+4. Publicarla: etiqueta, instalador en GitHub y anuncio. El instalador va sin firmar y Windows avisa.
 
 **Necesita su PC o cosas reales**
-1. Mirar en el navegador la fresadora nueva y comparar pantalla y datos. También las pantallas que se programen (puntos 1 y 2 de arriba).
-2. Hacer la prueba final con Gmsh y CalculiX de verdad en una pieza con estudio; en el equipo donde se programó no están.
-3. Instalar con el instalador a mano, con el aviso de Windows, en Windows 11 y, si se quiere prometer, en Windows 10.
-4. Imprimir una pieza pequeña y medirla con un calibre. Es la prueba física que más dudas quita.
-5. Repetir las gafas de natación desde sus fotos, si la 1.0 lleva fotos.
+1. Mirar en el navegador la fresadora nueva y comparar pantalla y datos. También la pantalla de fotos, si se programa. Una sesión de Claude Code en la nube puede mirar la interfaz, sin tarjeta gráfica.
+2. Instalar con el instalador a mano, con el aviso de Windows, en Windows 11 y, si se quiere prometer, en Windows 10.
+3. Imprimir una pieza pequeña y medirla con un calibre. Es la prueba física que más dudas quita.
+4. Repetir las gafas de natación desde sus fotos, si la 1.0 lleva fotos.
 
 **Compiladores recortados:** hecho y publicado. STM32 (`compiladores-stm32-1`), 27 MB en vez de 323. ESP32, S3, C3 y P4 (`compiladores-esp32-1`), de 143 a 174 MB en vez de 1,9 GB.
 
@@ -43,12 +41,11 @@ Las cuatro partes están en `main`: piezas largas, materiales y acabados, conser
 
 ## Del análisis independiente (30-12-2026)
 Lo grave ya está arreglado. Falta, por orden de utilidad:
-- [ ] Pantalla de la prueba final, cuando el dueño apruebe el boceto. El comando está hecho.
-- [ ] **Paredes finas inventadas en piezas curvas:** con malla normal, `verify.run` y el requisito de pared mínima ven 0,07 mm en la carcasa del carrito, que mide 0,71. `print.check` ya lo vuelve a medir con la malla fina antes de decirlo; falta lo mismo en `verify/walls.py` y `checks`, que son de B.
+- [ ] **La prueba final dice «Sí» con una regla del diseño rota:** `checks.final` no mira `must`, `clear` ni `reach` de ForgeDown, ni si el conjunto está incompleto. Comprobado con una placa de 4 mm y `must grosor >= 5 mm`. Es de B.
+- [ ] **Paredes finas inventadas en piezas curvas:** con malla normal, `verify.run` y el requisito de pared mínima ven 0,07 mm en la carcasa del carrito, que mide 0,71. `print.check` ya lo vuelve a medir con la malla fina antes de decirlo; falta lo mismo en `verify/walls.py`, que es de B y también lo usan los requisitos y la prueba final.
 - [ ] Prueba final: que lamine de verdad si hay OrcaSlicer e impresora elegida; hoy mira solo la forma.
-- [ ] **Muelles en las juntas** de `motion` (N/mm o N·m por grado, con precarga). Sin ellos no se prueban levas con seguidor, gatillos ni retornos.
 - [ ] Calcular un mecanismo antes de dibujarlo: de «subir 2 kg 100 mm en 3 s» a motor, reducción y husillo.
-- [ ] ForgeDown: caras con nombre dentro de `hollow`, texto sobre cilindros, avisar si un corte sin `h` atraviesa otra pared, muelle de extremos planos y polea GT2 de perfil real.
+- [ ] ForgeDown: texto sobre cilindros, avisar si un corte sin `h` atraviesa otra pared, muelle de extremos planos y polea GT2 de perfil real.
 - [ ] El factor principal de una pieza impresa usa el límite de una probeta maciza; la pérdida entre capas va aparte.
 
 ## 2. Para cerrar esta etapa
@@ -93,7 +90,7 @@ Notas en `docs/entornos.md`; cómo se añade algo, en la skill `entornos`. Hecho
 5. Apoyar un objeto añadido encima de otro: la ficha ya trae la altura (`top`), pero al añadir solo se usa la mesa o el suelo.
 
 ## 6. Varias IA a la vez
-Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por unas 164 500 letras y la prueba avisa a las 165 000: el próximo comando obliga a recortar antes.
+Hecho y probado con IA simuladas (`docs/varias-ia.md`). La lista de herramientas de la IA va por unas 167 900 letras y la prueba avisa a las 168 000: el próximo comando obliga a recortar antes.
 - [ ] Probar con dos o tres modelos reales el mismo diseño que con uno: tiempo, gasto, fallos y calidad. Eso decide si sigue. *Dueño.*
 - [ ] Después, si compensa: que Agent3D abra las ayudantes. Obliga a guardar claves y controlar el gasto. *Decisión del dueño.*
 

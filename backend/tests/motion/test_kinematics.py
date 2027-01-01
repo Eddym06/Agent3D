@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -72,7 +73,8 @@ def test_parity_with_the_interface(rt, run, name):
     elif name == "acoples":
         alias = coupled(rt, run)
     else:
-        run("project.open", path=str(REPO / "examples" / name / f"{name}.a3d"))
+        # La prensa, la de siempre: la interfaz guarda las mismas cuentas en parity.json
+        run("project.open", path=str((REPO / "examples" if name != "prensa" else Path(__file__).parents[1] / "data") / name / f"{name}.a3d"))
         alias = {j.type: j.id for j in rt.project.document.joints.values()} if name == "prensa" else {}
     doc = rt.project.document
     start = {"parts": {k: {"id": k, "geometry": p.geometry, "pose": p.pose.model_dump(), "home": p.home.model_dump()} for k, p in doc.parts.items()},

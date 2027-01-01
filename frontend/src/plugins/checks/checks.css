@@ -16,3 +16,8 @@
 .checks-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .checks-buttons { display: flex; justify-content: flex-end; gap: 6px; }
 .checks-note { font-size: 12px; }
+.checks-answer { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.checks-answer .checks-icon { margin: 0; }
+.checks-answer[data-stale] { opacity: .6; }
+.checks-waive { display: flex; flex: 1; gap: 6px; }
+.checks-waive .ui-input { flex: 1; min-width: 0; }

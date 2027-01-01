@@ -27,6 +27,8 @@ def along_x(r, x0, x1, z=36):
     return Pos((x0 + x1) / 2, 0, z) * Rot(0, 90, 0) * Cylinder(r, x1 - x0)
 
 
+HEAD = 117  # Centro de la cabeza del husillo: deja 2 mm hasta el soporte con la mandíbula cerrada
+ARM = 27  # Del eje al pomo: el pomo pasa a 2 mm de la mesa
 SCREWS = [(-63, 22), (-63, -22), (69, 18), (69, -18)]
 
 
@@ -55,9 +57,9 @@ def shapes():
     plate = fillet(plate.edges().filter_by(Axis.X), 1.5)
     for y in range(-28, 29, 8):
         plate -= Pos(3, y, 0) * Rot(0, 0, 45) * Box(1.4, 1.4, 25)
-    spindle = along_x(6, 22, 100, 0) + along_x(10, 100, 114, 0)
-    spindle = fillet(spindle.edges().group_by(Axis.X)[-1], 2) - Pos(107, 0, 0) * Rot(90, 0, 0) * Cylinder(3, 30)
-    rod = Rot(90, 0, 0) * Cylinder(2.95, 80)
+    spindle = along_x(6, 22, HEAD - 7, 0) + along_x(10, HEAD - 7, HEAD + 7, 0)
+    spindle = fillet(spindle.edges().group_by(Axis.X)[-1], 2) - Pos(HEAD, 0, 0) * Rot(90, 0, 0) * Cylinder(3, 30)
+    rod = Rot(90, 0, 0) * Cylinder(2.95, 2 * ARM)
     knob = Sphere(7) - Pos(0, 0, -4) * Cylinder(3, 8.01) - Pos(0, 0, -10) * Box(20, 20, 8)
     screw = Pos(0, 0, 3) * Cylinder(5, 6) + Pos(0, 0, -22) * Cylinder(2.95, 44)
     screw = fillet(screw.edges().group_by(Axis.Z)[-1], 0.8)
@@ -80,9 +82,9 @@ PARTS = [
     ("p_moving", "Mandíbula móvil", "moving", "g_carro", "cast_iron", (0, 0, 0), None),
     ("p_plate_m", "Placa de agarre móvil", "plate", "g_carro", "steel_hard", (-3, 0, 40), (0, 0, 1, 0)),
     ("p_spindle", "Husillo", "spindle", "g_husillo", "steel", (0, 0, 36), None),
-    ("p_rod", "Palanca", "rod", "g_husillo", "stainless", (107, 0, 36), None),
-    ("p_knob_1", "Pomo derecho", "knob", "g_husillo", "brass", (107, 40, 36), (-H, 0, 0, H)),
-    ("p_knob_2", "Pomo izquierdo", "knob", "g_husillo", "brass", (107, -40, 36), (H, 0, 0, H)),
+    ("p_rod", "Palanca", "rod", "g_husillo", "stainless", (HEAD, 0, 36), None),
+    ("p_knob_1", "Pomo derecho", "knob", "g_husillo", "brass", (HEAD, ARM, 36), (-H, 0, 0, H)),
+    ("p_knob_2", "Pomo izquierdo", "knob", "g_husillo", "brass", (HEAD, -ARM, 36), (H, 0, 0, H)),
 ]
 GROUPS = [("g_cuerpo", "Cuerpo"), ("g_carro", "Carro"), ("g_husillo", "Conjunto del husillo")]
 X, Z = (1, 0, 0), (0, 0, 1)
@@ -101,9 +103,9 @@ JOINTS = [
         ("Tornillo 2", "p_base", "p_screw_2", (-63, -22, 14)),
         ("Tornillo 3", "p_base", "p_screw_3", (69, 18, 14)),
         ("Tornillo 4", "p_base", "p_screw_4", (69, -18, 14)),
-        ("Palanca", "p_spindle", "p_rod", (107, 0, 36)),
-        ("Pomo derecho", "p_rod", "p_knob_1", (107, 40, 36)),
-        ("Pomo izquierdo", "p_rod", "p_knob_2", (107, -40, 36)),
+        ("Palanca", "p_spindle", "p_rod", (HEAD, 0, 36)),
+        ("Pomo derecho", "p_rod", "p_knob_1", (HEAD, ARM, 36)),
+        ("Pomo izquierdo", "p_rod", "p_knob_2", (HEAD, -ARM, 36)),
     ])],
 ]
 

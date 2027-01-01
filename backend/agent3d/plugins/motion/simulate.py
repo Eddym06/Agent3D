@@ -38,6 +38,7 @@ from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.models import Document
 from . import teeth
+from .clutch import Control, Shift, clutches
 from .kinematics import DOFS, UNIT
 from .mjc import MM, Built, real_gap
 from .shapes import overlap, rot, solid, touching
@@ -75,6 +76,8 @@ class Plan:
     loads: list[Load] = field(default_factory=list)
     stops: list[Stop] = field(default_factory=list)
     velocities: dict[str, float] = field(default_factory=dict)  # unidades internas
+    clutches: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)  # embrague -> tiempos, cuánto se aprieta de 0 a 1
+    shift: Shift | None = None
 
 
 @dataclass
@@ -97,6 +100,8 @@ class Record:
     contact_frames: list[Any] | None = None  # por fotograma, matriz (parejas, 11) en mm y N
     applied: list[dict[str, Any]] = field(default_factory=list)  # cargas externas de motion.simulate, en ejes de la pieza
     efforts: dict[str, list[float]] = field(default_factory=dict)  # por acople, su esfuerzo sobre la junta `first`: N·m o N por fotograma
+    clutches: dict[str, dict[str, list[float]]] = field(default_factory=dict)  # por embrague y fotograma: apriete, par (N·m) y resbalón (grados/s)
+    plates: dict[str, Any] = field(default_factory=dict)  # resumen de embragues y marchas
 
 
 
@@ -315,6 +320,7 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
         if jm.joint.id in plan.velocities:
             d.qvel[jm.dof[0]] = plan.velocities[jm.joint.id]
     passive = not signals and not plan.loads
+    control = Control(b, plan.clutches, plan.shift) if b.clutches else None
     stable, reason, stopped, gap, gained, first_energy = True, None, None, 0.0, 0.0, None
     kinetic = 0.0
     mark = 0
@@ -348,6 +354,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
         for act, ts, vs in signals:
             d.ctrl[act] = np.interp(t, ts, vs)
         _push(b, plan, t)
+        if control:
+            control.before(t)
         qpos, qvel = d.qpos.copy(), d.qvel.copy()
         if step < steps:
             b.step()
@@ -364,6 +372,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
             stable, reason = False, "alguna pieza salió despedida"
         if not stable:
             break
+        if control:
+            control.after(t, dt, qvel)
         mujoco.mj_rnePostConstraint(m, d)
         _sample(b, qpos, qvel, now)
         better = np.abs(now) > np.abs(peak)
@@ -380,6 +390,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
             nw, kin, cts, pose_now = snapshot(qpos, qvel)
             while mark < frames and step >= marks[mark]:
                 mark += 1
+                if control:
+                    control.keep()
                 times.append(t)
                 poses.append(pose_now)
                 series.append(now.copy())
@@ -397,6 +409,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
                 stopped = f"«{name}» ({s.channel}) {word} en t = {t:.3f} s"
         if stopped:
             if times[-1] != t:
+                if control:
+                    control.keep()
                 nw, kin, cts, pose_now = snapshot(qpos, qvel)
                 times.append(t)
                 poses.append(pose_now)
@@ -417,7 +431,8 @@ def simulate(b: Built, plan: Plan, tick: Callable[[float, float], None], doc: Do
                   np.array(kinematics) if kinematics else np.zeros((0, b.model.nbody, 12)),
                   contact_frames,
                   [{"part": int(x.part), "force": x.force.tolist(), "torque": x.torque.tolist(),
-                    "at": x.at.tolist(), "start": float(x.start), "end": float(x.end)} for x in plan.loads], efforts)
+                    "at": x.at.tolist(), "start": float(x.start), "end": float(x.end)} for x in plan.loads], efforts,
+                  control.series if control else {}, control.report() if control else {})
 
 
 def _push(b: Built, plan: Plan, t: float) -> None:
@@ -528,6 +543,8 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
         warnings.append(f"Los lazos del mecanismo llegaron a abrirse {rec.gap:.2f} mm: revisa ejes y orígenes de sus juntas.")
     if rec.gained:
         warnings.append(f"El conjunto ganó {rec.gained:.3g} J sin motores ni cargas; la precisión es baja, prueba con un paso menor.")
+    if times := rec.plates.get("hunting"):
+        warnings.append(f"La caja cambió de sentido {times} veces, subiendo y bajando de marcha: separa más `up` y `down`, o dale más par o tiempo.")
     joints = []
     last = rec.series[max(0, int(len(rec.series) * 0.95)):]
     for jm in b.joints:
@@ -573,6 +590,7 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
     return {
         "stable": rec.stable, "draft": draft, "duration_s": _r(end), "stopped_by": rec.stopped_by,
         "total_mass_kg": _r(sum(b.mass.values())), "joints": joints, "parts": final[:60], "parts_moved": len(final),
+        **rec.plates,
         **({"teeth": gears} if (gears := teeth.review(doc, rec)) else {}),
         "contacts": contacts, "contacts_total": len(rec.contacts), "warnings": warnings,
         "ignored_contacts": len(b.ignored),
@@ -584,11 +602,12 @@ def summarize(doc: Document, b: Built, rec: Record, *, draft: bool, notes: list[
 def design_key(doc: Document) -> str:
     """Huella de lo que afecta a una simulación: si cambia, el resultado guardado está desfasado."""
     parts = [(p.id, p.geometry, p.home.model_dump(), p.density, p.material) for p in doc.parts.values()]
-    joints = [j.model_dump(exclude={"value", "name"}) for j in doc.joints.values()] + [
+    joints = [j.model_dump(exclude={"value", "name"} | (set() if j.spring else {"spring"})) for j in doc.joints.values()] + [
         {k: v for k, v in c.model_dump(exclude={"name", "teeth"}).items() if v is not None or k not in ("backlash", "loss")} for c in doc.couplings.values()]
     used = {p.material for p in doc.parts.values()}
     materials = [(m.id, m.density, m.friction) for m in doc.materials.values() if m.id in used]
-    return hashlib.sha256(json.dumps([parts, joints, materials], sort_keys=True).encode()).hexdigest()[:16]
+    held = [{k: v for k, v in c.items() if k != "name"} for c in clutches(doc).values()]
+    return hashlib.sha256(json.dumps([parts, joints, materials, *([held] if held else [])], sort_keys=True).encode()).hexdigest()[:16]
 
 
 def encode(run_id: str, title: str, key: str, created: float, params: dict[str, Any], b: Built, rec: Record,
@@ -609,6 +628,7 @@ def encode(run_id: str, title: str, key: str, created: float, params: dict[str, 
         "parts": b.parts, "channels": rec.channels, "summary": summary,
         "motion": {"joints": joints, "part_body": [int(x) for x in b.part_body], "bodies": nb, "contacts": len(contacts),
                    "applied": rec.applied, "couplings": {k: [_r(x, 7) for x in v] for k, v in rec.efforts.items()},
+                   **({"clutches": rec.clutches} if rec.clutches else {}),
                    "units": {"joints": "mm,N,N*mm", "bodies": "mm,(m/s^2),(rad/s^2),(rad/s)", "contacts": "mm,N,N*mm"}},
     }, ensure_ascii=False, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)

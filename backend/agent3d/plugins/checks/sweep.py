@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import itertools
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
 
+from ...core import remember
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.models import Document, Joint
@@ -27,14 +28,6 @@ class Clash:
     depth: float
     point: list[float]
     unit: str = "mm"
-
-
-def _boxes(doc: Document, store: GeometryStore, ids: list[str], pose: dict[str, np.ndarray]) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-    out = {}
-    for p in ids:
-        v = solid(store, doc.parts[p].geometry).hull @ pose[p][:3, :3].T + pose[p][:3, 3]
-        out[p] = v.min(axis=0), v.max(axis=0)
-    return out
 
 
 def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | None, tolerance: float,
@@ -61,8 +54,6 @@ def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | No
             return None
         return {p: moved[mech.body_of[p]] @ home[p] if mech.body_of[p] in moved else start[p] for p in ids}
 
-    pairs = [(a, b) for a, b in itertools.combinations(ids, 2) if mech.body_of[a] != mech.body_of[b] and (only is None or a in only or b in only)]
-
     def depth(a: str, b: str, pose: dict[str, np.ndarray]) -> tuple[float, Any]:
         pa, pb = ((doc.parts[x].geometry, pose[x][:3, :3], pose[x][:3, 3]) for x in (a, b))
         found = overlap(store, pa, pb) if touching(store, pa, pb) else None
@@ -83,13 +74,14 @@ def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | No
         lower, upper = ends
     if ranges is not None:
         ranges[joint.id] = (round(lower, 2), round(upper, 2))
-    base: dict[tuple[str, str], float] = {}
-    hits: dict[tuple[str, str], Clash] = {}
+    # 1. Dónde está cada pieza en cada posición, alejándose de donde está ahora; `back` es la posición buena anterior por ese lado.
     places = sorted({*np.linspace(lower, upper, PLACES).tolist(), min(max(now, lower), upper)}, key=lambda v: abs(v - now))
     previous: dict[int, float] = {1: now, -1: now}
     blocked: set[int] = set()
-    for n, value in enumerate(places):
-        tick(n / len(places))
+    values: list[float] = []
+    back: list[float] = []
+    at_place: list[dict[str, np.ndarray]] = []
+    for value in places:
         side = 1 if value >= now else -1
         if side in blocked:
             continue
@@ -98,30 +90,63 @@ def sweep(doc: Document, store: GeometryStore, joint: Joint, only: set[str] | No
             notes.append(f"El mecanismo no llega a {value:.3g} en «{joint.name}»; de ahí en adelante no se comprobó.")
             blocked.add(side)
             continue
-        box = _boxes(doc, store, ids, pose)
-        shift = {p: pose[p] @ np.linalg.inv(start[p]) for p in ids}
-        for a, b in pairs:
-            if (a, b) in hits or np.allclose(shift[a], shift[b], atol=1e-7) or not ((box[a][0] <= box[b][1]).all() and (box[b][0] <= box[a][1]).all()):
-                continue
-            if (a, b) not in base:
-                base[a, b] = depth(a, b, start)[0]
-            deep, point = depth(a, b, pose)
-            if deep <= base[a, b] + tolerance:
-                continue
-            # Se acota dónde empieza entre esta posición y la anterior.
-            good, bad = previous[side], value
-            for _ in range(7):
-                middle = (good + bad) / 2
-                mid = poses(middle)
-                d, at = depth(a, b, mid) if mid else (0.0, None)
-                if d > base[a, b] + tolerance:
-                    bad, deep, point = middle, d, at
-                else:
-                    good = middle
-            hits[a, b] = Clash(joint.id, a, b, round(bad, 3), round(deep, 3), [round(float(v), 3) for v in point],
-                                "deg" if DOFS[joint.type][0] == "r" else "mm")
+        values.append(value)
+        back.append(previous[side])
+        at_place.append(pose)
         previous[side] = value
-    return sorted(hits.values(), key=lambda c: abs(c.value - now)), notes
+    tick(0.1)
+    if not values or len(ids) < 2:
+        return [], notes
+    # 2. Qué parejas pueden tocarse en cada una: se han movido una respecto a otra y sus cajas se cruzan. Todas a la vez.
+    where = np.array([[pose[p] for p in ids] for pose in at_place])  # (posiciones, piezas, 4, 4)
+    low, high = np.empty((2, len(values), len(ids), 3))
+    for k, p in enumerate(ids):
+        v = solid(store, doc.parts[p].geometry).hull @ where[:, k, :3, :3].swapaxes(1, 2) + where[:, k, None, :3, 3]
+        low[:, k], high[:, k] = v.min(axis=1), v.max(axis=1)
+    shift = where @ np.linalg.inv(np.array([start[p] for p in ids]))
+    body = np.array([mech.body_of[p] for p in ids])
+    m, n = np.triu_indices(len(ids), 1)
+    keep = body[m] != body[n]
+    if only is not None:
+        asked = np.array([p in only for p in ids])
+        keep &= asked[m] | asked[n]
+    m, n = m[keep], n[keep]
+    near = ((low[:, m] <= high[:, n]) & (low[:, n] <= high[:, m])).all(axis=2)
+    spot, pair = np.nonzero(near)
+    moved = (np.abs(shift[spot, m[pair]] - shift[spot, n[pair]]) > 1e-7 + 1e-5 * np.abs(shift[spot, n[pair]])).any(axis=(1, 2))
+    spot, pair = spot[moved], pair[moved]
+    order = np.argsort(pair, kind="stable")
+    spots = np.split(spot[order], np.flatnonzero(np.diff(pair[order])) + 1) if len(pair) else []
+    # 3. Cada pareja con sus formas reales, hasta su primer choque.
+    found: list[tuple[int, int, Clash]] = []
+    halfway = lru_cache(maxsize=64)(poses)
+    for done, (k, mine) in enumerate(zip(np.unique(pair).tolist(), spots, strict=True)):
+        tick(0.1 + 0.9 * done / len(spots))
+        a, b = ids[m[k]], ids[n[k]]
+
+        def first_clash(a: str = a, b: str = b, k: int = k, mine: np.ndarray = mine) -> list[Any]:
+            rest = depth(a, b, start)[0]
+            return [rest, next((int(x) for x in mine if depth(a, b, at_place[x])[0] > rest + tolerance), None)]
+
+        key = (remember.mark(store, doc.parts[a].geometry), remember.mark(store, doc.parts[b].geometry), start[a], start[b],
+               mine, where[mine, m[k]], where[mine, n[k]], float(tolerance))
+        rest, at = remember.recall("recorrido", key, first_clash)
+        if at is None:
+            continue
+        deep, point = depth(a, b, at_place[at])
+        # Se acota dónde empieza entre esta posición y la anterior.
+        good, bad = back[at], values[at]
+        for _ in range(7):
+            middle = (good + bad) / 2
+            mid = halfway(middle)
+            d, here = depth(a, b, mid) if mid else (0.0, None)
+            if d > rest + tolerance:
+                bad, deep, point = middle, d, here
+            else:
+                good = middle
+        found.append((at, k, Clash(joint.id, a, b, round(bad, 3), round(deep, 3), [round(float(v), 3) for v in point], "deg" if DOFS[joint.type][0] == "r" else "mm")))
+    hits = [c for _, _, c in sorted(found, key=lambda x: x[:2])]
+    return sorted(hits, key=lambda c: abs(c.value - now)), notes
 
 
 def walk(doc: Document, store: GeometryStore, joints: list[str] | None, only: set[str] | None, tolerance: float,

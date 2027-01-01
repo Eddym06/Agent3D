@@ -131,6 +131,17 @@
      "description": "Nombre o ruta en el STEP; null = suelo",
      "title": "Parent"
     },
+    "spring": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Spring"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
     "type": {
      "enum": [
       "fixed",
@@ -592,6 +603,28 @@
     }
    },
    "title": "Pose",
+   "type": "object"
+  },
+  "Spring": {
+   "additionalProperties": false,
+   "properties": {
+    "rest": {
+     "default": 0.0,
+     "description": "Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N",
+     "title": "Rest",
+     "type": "number"
+    },
+    "stiffness": {
+     "description": "N·m por grado en giros, N/mm en avances",
+     "exclusiveMinimum": 0,
+     "title": "Stiffness",
+     "type": "number"
+    }
+   },
+   "required": [
+    "stiffness"
+   ],
+   "title": "Spring",
    "type": "object"
   },
   "Units": {

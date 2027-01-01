@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 
+from ...core.materials import PRINTED, family
 from ...core.models import Material, Teeth
 from ..motion import teeth as strength
 from . import engine
@@ -20,6 +22,41 @@ MARGIN = 1.5  # Factor con el que se cuenta lo que aguanta un diente
 BEARING = re.compile(r"rodamiento|bearing|cojinete|\b6\d\d\d?-?(zz|2rs|rs|z)\b", re.IGNORECASE)
 NEAR = 0.6  # mm entre una cara que gira y el rodamiento: más cerca, puede llegar a tocarlo
 TRY = 10.0  # N con los que se prueba un diente
+
+
+PATIENCE = 4.0  # s midiendo paredes en una llamada: con cientos de formas distintas, el resto se dice
+
+
+def walls(r: engine.Result | engine.AssemblyResult, material: Callable[[str], str | None], nozzle: float = 0.4) -> list[str]:
+    """Aviso de cada pieza que se imprime con una pared más fina que dos líneas de la boquilla. Con una regla `must wall`, manda la regla."""
+    pieces = r.pieces if isinstance(r, engine.AssemblyResult) else [r]
+    ruled = lambda checks: any(re.search(r"\bwall\b", str(c.get("rule", ""))) for c in checks)  # noqa: E731
+    if ruled(r.checks):
+        return []
+    thin: dict[int, list[Any]] = {}
+    start, late = time.monotonic(), []
+    for p in pieces:
+        supply, name = p.settings.get("supply"), p.label if isinstance(p, engine.PieceOut) else p.name
+        printed = supply == "print" or (supply is None and family(material(p.settings.get("material", ""))) in PRINTED)
+        if not printed or ruled(p.checks):
+            continue
+        if id(p.body.shape) in thin:
+            thin[id(p.body.shape)][1].append(name)
+            continue
+        if time.monotonic() - start > PATIENCE:
+            late.append(name)
+            continue
+        found = engine.wall_of(p.body)
+        thin[id(p.body.shape)] = [found if found and found[0] < 2 * nozzle - 0.01 else None, [name]]
+    out, mm = [], lambda v: f"{v:.2g}".replace(".", ",")
+    for found, names in thin.values():
+        if found:
+            spot = ", ".join(f"{round(float(v), 1) + 0.0:g}" for v in found[1])
+            out.append(f"{', '.join(f'«{n}»' for n in names[:6])}: pared de {mm(found[0])} mm cerca de [{spot}] mm de la pieza. Impresa pide {mm(2 * nozzle)} mm, dos líneas de una boquilla de {mm(nozzle)}. "
+                       "Engrósala; si es a propósito, dilo con una regla must wall en su pieza.")
+    if late:
+        out.append(f"No dio tiempo a medir las paredes de {len(late)} piezas: compruébalas con verify.run.")
+    return out
 
 
 def _force(c: engine.CouplingOut, t: Teeth, a: Material | None, b: Material | None) -> tuple[float, str] | None:

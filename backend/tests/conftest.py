@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
 import pytest
 
-from agent3d.core.runtime import REPO, Runtime
+from agent3d.core.runtime import Runtime
 
-SAMPLE = REPO / "examples" / "prensa" / "prensa.a3d"
+SAMPLE = Path(__file__).parent / "data" / "prensa" / "prensa.a3d"
+os.environ["AGENT3D_ROOTS"] = os.pathsep.join(filter(None, (os.environ.get("AGENT3D_ROOTS"), str(SAMPLE.parents[1]))))
 
 
 @pytest.fixture

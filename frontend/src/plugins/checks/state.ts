@@ -15,14 +15,18 @@ export interface Row {
   parts?: string[]; point?: Vec3; joint?: string; at?: number; notes?: string[]; estimate?: boolean;
 }
 
-export const useChecks = create<{ rows: Row[]; counts: Record<Status, number>; loaded: boolean; busy: boolean; focus: string | null; adding: boolean }>(() => ({
-  rows: [], counts: { pass: 0, fail: 0, unknown: 0 }, loaded: false, busy: false, focus: null, adding: false,
+export type Outcome = Status | "skip";
+export interface Part { id: string; name: string; status: Outcome; text: string; notes: string[]; parts?: string[]; needs?: string; waived?: boolean }
+export interface Final { answer: "yes" | "no" | "unknown"; text: string; sections: Part[]; stale: boolean; note: string }
+
+export const useChecks = create<{ final: Final | null; testing: boolean; section: string | null;  rows: Row[]; counts: Record<Status, number>; loaded: boolean; busy: boolean; focus: string | null; adding: boolean }>(() => ({
+  final: null, testing: false, section: null, rows: [], counts: { pass: 0, fail: 0, unknown: 0 }, loaded: false, busy: false, focus: null, adding: false,
 }));
 const set = useChecks.setState, get = useChecks.getState;
 
 export async function refresh() {
-  const r = await run<{ checks: Row[]; counts: Record<Status, number> }>("checks.list", {}, { quiet: true });
-  if (r) set({ rows: r.checks, counts: r.counts, loaded: true });
+  const r = await run<{ checks: Row[]; final: Final | null; counts: Record<Status, number> }>("checks.list", {}, { quiet: true });
+  if (r) set({ rows: r.checks, final: r.final, counts: r.counts, loaded: true });
 }
 
 export async function measure(force = false) {
@@ -36,6 +40,27 @@ export async function measure(force = false) {
     set({ busy: false });
     await refresh();
   }
+}
+
+/** La prueba final entera. Puede tardar minutos: calcula la resistencia que falte. */
+export async function test() {
+  if (get().testing) return;
+  set({ testing: true, section: null });
+  try {
+    await runJob("checks.final", {});
+  } catch (e) {
+    if (!(e instanceof CommandError)) throw e;
+  } finally {
+    set({ testing: false });
+    await refresh();
+  }
+}
+
+export const waive = (section: string, why: string | null) => run("checks.not_needed", { section, why }).then(refresh);
+
+export function openSection(part: Part) {
+  set((s) => ({ section: s.section === part.id ? null : part.id }));
+  if (get().section === part.id && part.parts?.length) select(part.parts.filter((p) => useStore.getState().document?.parts[p]), []);
 }
 
 /** Añade el requisito y lo mide enseguida: así se ve si el diseño de ahora ya lo cumple. */
@@ -64,6 +89,6 @@ export const moveThere = (row: Row) => run("joints.set_value", { joint: row.join
 const open = () => useStore.getState().session?.mode === "review";
 let timer = 0;
 export function onChecksEvent(e: Event) {
-  if (e.type === "project.opened") { set({ rows: [], loaded: false, focus: null, adding: false }); if (open()) void refresh(); }
-  else if ((e.type === "checks.finished" && !get().busy) || ((e.type === "document.patch" || e.type === "fea.finished") && open())) { clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 150); }
+  if (e.type === "project.opened") { set({ rows: [], final: null, section: null, loaded: false, focus: null, adding: false }); if (open()) void refresh(); }
+  else if ((e.type === "checks.finished" && !get().busy && !get().testing) || ((e.type === "document.patch" || e.type === "fea.finished") && open())) { clearTimeout(timer); timer = window.setTimeout(() => void refresh(), 150); }
 }

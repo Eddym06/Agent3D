@@ -264,10 +264,11 @@ export function Tooltips() {
   const [tip, setTip] = useState<{ text: string; keys?: string; rect: DOMRect } | null>(null);
   useEffect(() => {
     let timer = 0;
-    let warm = 0;
+    let warm = 0, held = false;
     const show = (e: Event) => {
       const el = (e.target as Element).closest?.<HTMLElement>("[data-tip]");
       clearTimeout(timer);
+      if (held) return;  // Arrastrando, se quedaría flotando donde empezó
       // Una ayuda que repite el texto que ya se lee sobra; si el texto está recogido por falta de sitio, hace falta.
       const said = el && [...el.children].some((c) => c.textContent === el.dataset.tip && c.getBoundingClientRect().width > 2);
       if (!el || said || (e.type === "focusin" && !el.matches(":focus-visible"))) { setTip(null); return; }
@@ -281,14 +282,19 @@ export function Tooltips() {
     document.addEventListener("pointerover", show);
     document.addEventListener("focusin", show);
     document.addEventListener("focusout", hide);
-    document.addEventListener("pointerdown", hide);
+    const press = () => { held = true; hide(); }, release = () => { held = false; };
+    document.addEventListener("pointerdown", press);
+    document.addEventListener("pointerup", release);
+    document.addEventListener("pointercancel", release);
     document.addEventListener("keydown", esc);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("pointerover", show);
       document.removeEventListener("focusin", show);
       document.removeEventListener("focusout", hide);
-      document.removeEventListener("pointerdown", hide);
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("pointerup", release);
+      document.removeEventListener("pointercancel", release);
       document.removeEventListener("keydown", esc);
     };
   }, []);

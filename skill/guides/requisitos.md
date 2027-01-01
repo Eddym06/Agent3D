@@ -21,12 +21,13 @@
 5. Si no, propón el arreglo. Si llega otra versión del STEP, `import_file(do="step")` con `mode: "revise"` ([importar](importar.md)) y vuelve al paso 2.
 
 ## Prueba final
-Antes de dar un diseño por terminado, `checks(do="final")`. Mueve las juntas y revisa requisitos, resistencia, pandeo, montaje e impresión, y contesta una sola cosa: `answer` = `yes`, `no` o `unknown` (no se pudo mirar).
-1. Deja hecho antes lo que solo tú sabes: los requisitos, un estudio con sus cargas (o `safety(do="set_context")` con `carries_load: false` si la persona dice que no carga nada) y, si lleva motores, una `motion_simulate` con el movimiento de verdad. La prueba usa la última que siga al día; si no hay, prueba los motores 3 s.
-2. Arregla cada `fail` y completa cada `unknown`: `needs` dice con qué. Repite: lo que sigue al día no se vuelve a calcular.
-3. Da a la persona `text` y el porqué de lo que no sea `pass`. Con un `unknown`, la respuesta es «no se pudo mirar», no «sí».
+Antes de dar un diseño por terminado, `checks(do="final")`. Mira choques y paredes, movimiento, resistencia y pandeo, requisitos, montaje e impresión, y contesta una sola cosa: `answer` = `yes`, `no` o `unknown` (algo no se pudo mirar).
+1. Deja hecho antes lo que solo tú sabes: los requisitos, un estudio con sus cargas y el factor que se le pide, y los pasos de montaje.
+2. Arregla cada `fail` y completa cada `unknown`: `needs` dice con qué. Repite: lo que no cambió no se vuelve a calcular.
+3. No mira las reglas `must`, `clear` y `reach` de ForgeDown ni si el conjunto está incompleto: eso lo dicen `forge(do="read")` y `forge(do="edit")`. Con una regla rota, el diseño no está listo aunque conteste `yes`.
+4. Da a la persona `text` y el porqué de lo que no sea `pass`. Un `unknown` es «no se pudo mirar», no «sí».
 
-`checks(do="final_report")` lee la última. Con `stale: true` ya no vale.
+Si la persona dice que un apartado no hace falta (un adorno no lleva peso), `checks(do="not_needed")` con su motivo. Nunca lo quites tú para que salga que sí.
 
 ## Errores comunes
 - **Contar un `unknown` como cumplido.** Significa que no se midió, que caducó o que falta un dato.

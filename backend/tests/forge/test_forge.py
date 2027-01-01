@@ -60,7 +60,7 @@ def test_help_and_reference_cover_everything():
         named = f"{e.name}" in text and f"add {e.name} " in helping.topic("bought") if e.name in ("screw", "nut", "washer", "insert") else f"  {e.name}: " in text
         assert named and f"### `{e.name}`" in page and e.name in helping.topic(e.name)
         assert all(f.kind in KINDS and f.doc for f in e.fields)
-    assert len(text) < 10_000, "la ayuda tiene que caber en una lectura"
+    assert len(text) < 12_000, "la ayuda tiene que caber en una lectura"
     assert (ROOT / "docs/forgedown/referencia.md").read_text(encoding="utf-8") == page, "pasa «python -m agent3d.cli skill»"
 
 

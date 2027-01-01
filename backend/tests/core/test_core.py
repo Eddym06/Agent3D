@@ -19,9 +19,8 @@ from agent3d.core.errors import A3DError
 from agent3d.core.geometry import GeometryStore, MeshData
 from agent3d.core.models import Limits, Pose
 from agent3d.core.project import Project
-from agent3d.core.runtime import REPO
 
-SAMPLE = REPO / "examples" / "prensa" / "prensa.a3d"
+SAMPLE = Path(__file__).parents[1] / "data" / "prensa" / "prensa.a3d"
 
 
 class _Sleep(Params):
@@ -264,7 +263,7 @@ def test_opening_a_project_releases_what_the_plugins_kept(rt, run):
     engine.CACHE.put("x", engine.State(body=None))
     fast._last = ("x", None)
     mesh._SURFACES[("x",)] = None
-    run("project.open", path=str(REPO / "examples" / "prensa" / "prensa.a3d"))
+    run("project.open", path=str(Path(__file__).parents[1] / "data" / "prensa" / "prensa.a3d"))
     assert "x" not in engine.CACHE.data and fast._last is None and ("x",) not in mesh._SURFACES
 
 

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import shutil
 import tempfile
 import time
 from dataclasses import dataclass, field
+from dataclasses import fields as columns
 from pathlib import Path
 from typing import Any, Literal
 
@@ -16,6 +18,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import Field
 from scipy.spatial import cKDTree
 
+from ...core import remember
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.materials import ELASTOMERS, UNIFORM_ELONGATION, across_of, family, stiffness_hint
@@ -605,7 +608,16 @@ def _mesh(gmsh: tools.Tool, ctx: Context, geo: Geometry, quality: str, work: Pat
     if refine:
         return build()
     key = sha256(f"{gmsh.version}|{quality}|{size}|{limit}|{geo.model_dump_json()}".encode()).hexdigest()
-    mesh = _meshes.pop(key, None) or build()
+    mesh = _meshes.pop(key, None)
+    if mesh is None:
+        tables, rest = ("nodes", "tets", "tris", "tri_face"), [f.name for f in columns(msh.TetMesh)][4:]
+
+        def packed() -> dict[str, np.ndarray]:
+            made = build()
+            return {**{k: getattr(made, k) for k in tables}, "rest": np.array(json.dumps([getattr(made, k) for k in rest]))}
+
+        got = remember.recall_arrays("malla", (key, remember.mark(ctx.geometry, geo.id)), packed)
+        mesh = msh.TetMesh(*(got[k] for k in tables), **dict(zip(rest, json.loads(str(got["rest"])), strict=True)))
     _meshes[key] = mesh
     for old in list(_meshes)[:-3]:
         _meshes.pop(old, None)
