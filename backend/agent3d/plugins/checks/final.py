@@ -28,7 +28,7 @@ from ..motion.hold import HoldParams, hold
 from ..motion.kinematics import DOFS
 from ..print import orca, slicing
 from ..steps import verify as steps
-from . import NoClash, RunParams, Strength, _mm, _more, items, quick, run, slow
+from . import Function, NoClash, RunParams, Strength, _mm, _more, items, quick, run, slow
 
 KEY = "checks/final.json"
 Section = Literal["geometry", "movement", "strength", "requirements", "assembly", "print"]
@@ -110,6 +110,8 @@ def _movement(ctx: Context, _: bool) -> Row:
                 (weak if margin < 1 else tight).append(f"«{r['name']}»")
     except A3DError as e:
         notes.append(e.message)
+    if not any(isinstance(i["rule"], Function) for i in items(doc).values()):
+        notes.append("Nadie ha escrito qué trabajo tiene que hacer. Con una prueba de función se simula y se comprueba.")
     if tight:
         notes.append(f"Motor justo, con menos del doble de la fuerza que hace falta: {', '.join(tight[:6])}.")
     if got["status"] == "fail":

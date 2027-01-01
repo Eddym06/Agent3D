@@ -2624,7 +2624,7 @@ Revisa la geometría antes de fabricar y devuelve un solo informe. Sin `parts` m
 ### checks(do="add")
 *Añadir un requisito* · modifica el proyecto; se deshace con project_history(do="undo")
 
-Escribe algo que el diseño tiene que cumplir. Queda guardado con el proyecto y se vuelve a mirar después de cada cambio. Apunta los requisitos del usuario en cuanto los diga, antes de calcular: así el resultado no influye en el listón. Clases: clearance (holgura entre dos piezas), no_clash (sin choques en todo el recorrido de las juntas), wall (pared mínima), mass (peso), size (caber en una caja) y strength (factor mínimo de un estudio). Compruébalos con checks(do="run").
+Escribe algo que el diseño tiene que cumplir. Queda guardado con el proyecto y se vuelve a mirar después de cada cambio. Apunta los requisitos del usuario en cuanto los diga, antes de calcular: así el resultado no influye en el listón. Si se mueve, escribe también su trabajo con `function`. Compruébalos con checks(do="run").
 
 - `rule`* (valor): Qué se exige; `kind` decide los demás campos
 - `name` (texto; por defecto `""`): Vacío = se redacta solo
@@ -2672,7 +2672,7 @@ Quita un requisito. Se puede deshacer. No lo quites porque falle: díselo al usu
 ### checks(do="run")
 *Comprobar los requisitos* · acción sobre archivos o el historial; cálculo largo (trabajo)
 
-Mide los requisitos pendientes o desfasados y devuelve todos con su estado. Hazlo después de cada cambio del diseño. no_clash mueve cada junta de tope a tope en 17 posiciones con la geometría real y acota dónde empieza el choque; las juntas se mueven una a una, no todas a la vez, y un roce muy breve entre dos posiciones puede escaparse. La resistencia no se calcula aquí: si sale unknown con `needs: fea_solve`, lánzala con ese estudio.
+Mide los requisitos pendientes o desfasados y devuelve todos con su estado. Hazlo después de cada cambio del diseño. no_clash mueve cada junta de tope a tope en 17 posiciones con la geometría real y acota dónde empieza el choque; las juntas se mueven una a una, no todas a la vez, y un roce muy breve entre dos posiciones puede escaparse. `function` simula y da en `expect` lo medido en cada condición; si falla, `run` es la simulación, para verla. La resistencia no se calcula aquí: si sale unknown con `needs: fea_solve`, lánzala con ese estudio.
 
 - `checks` (lista de texto): Solo estos; vacío = todos los que haya que volver a medir
 - `force` (sí/no; por defecto `false`): Volver a medir también los que siguen al día

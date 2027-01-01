@@ -6,13 +6,14 @@ import { getScene, type Vec3 } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { select } from "../viewer/state";
 
-export type Kind = "no_clash" | "clearance" | "wall" | "mass" | "size" | "strength" | "assembles";
+export type Kind = "no_clash" | "clearance" | "wall" | "mass" | "size" | "strength" | "assembles" | "function";
 export type Rule = { kind: Kind } & Record<string, unknown>;
 export type Status = "pass" | "fail" | "unknown";
 export interface Row {
   id: string; name: string; why: string; author: "human" | "agent"; rule: Rule; status: Status; text: string;
   value?: number | number[]; limit?: number | number[]; unit?: string; needs?: string; before?: Status; study?: string;
   parts?: string[]; point?: Vec3; joint?: string; at?: number; notes?: string[]; estimate?: boolean;
+  expect?: { status: Status; text: string }[]; run?: string;
 }
 
 export type Outcome = Status | "skip";

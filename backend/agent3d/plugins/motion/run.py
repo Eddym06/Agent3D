@@ -244,8 +244,15 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     `ignored_contacts`: parejas que ya se tocan en su junta y guía ella. `contact_error_mm`: error de las formas de choque
     exactas; `approximate_contacts`: piezas sin esa cota. `teeth`: lo que aguantan los dientes. Son cuerpos rígidos: orienta, no
     certifica."""
-    doc, store, job = ctx.doc, ctx.geometry, ctx.job
     project = ctx.app.project
+    p, built, rec, summary = perform(ctx, p)
+    title = p.title or time.strftime("Simulación %H:%M:%S")
+    return {"run": keep(ctx, project, ctx.doc, p, title, built, rec, summary), "title": title, **summary}
+
+
+def perform(ctx: Context, p: SimulateParams, doc: Document | None = None) -> tuple[SimulateParams, Built, Any, dict[str, Any]]:
+    """La simulación, sin guardarla. Devuelve también los parámetros: si no caben todas las formas, pasa a borrador. `doc` es otra copia del diseño."""
+    doc, store, job = doc or ctx.doc, ctx.geometry, ctx.job
     if not doc.parts:
         raise A3DError("nothing_to_simulate", "No hay piezas que simular.", hint="Importa un STEP primero.")
     for pid in [*p.anchors, *(x.part for x in p.loads)]:
@@ -358,12 +365,19 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     summary["passed_through"] = [{"a": a, "b": b, "names": [doc.parts[a].name, doc.parts[b].name], "first_s": round(t, 3)} for a, b, t in crossed]
     for item in [*summary["contacts"], *summary["passed_through"]]:
         item["joints_at_first"] = _where(built, rec, item["first_s"])
+    return p, built, rec, summary
+
+
+def keep(ctx: Context, project: Any, doc: Document, p: SimulateParams, title: str, built: Built, rec: Any, summary: dict[str, Any], instead: bool = False) -> str:
+    """La guarda con el proyecto, para verla en el visor. Con `instead`, en lugar de la anterior del mismo título."""
     run_id, created = new_id("run"), time.time()
-    title = p.title or time.strftime("Simulación %H:%M:%S")
     raw = encode(run_id, title, design_key(doc), created, p.model_dump(exclude_defaults=True), built, rec, summary)
     with ctx.app.bus.lock:
         if ctx.app.project is not project:
             raise A3DError("project_changed", "Se abrió otro proyecto mientras se simulaba.", hint="Vuelve a simular.")
+        if instead:
+            for k in [k for k, v in project.results.items() if k.startswith("motion/") and header(v)[0]["title"] == title]:
+                del project.results[k]
         project.results[f"motion/{run_id}"] = raw
         old = sorted((header(v)[0]["created"], k) for k, v in project.results.items() if k.startswith("motion/"))
         for _, k in old[:-KEEP]:
@@ -371,7 +385,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
         project.touch()
     ctx.app.publish_project(ctx.actor)
     ctx.emit("motion.finished", {"run": run_id, "stable": rec.stable, "draft": p.draft})
-    return {"run": run_id, "title": title, **summary}
+    return run_id
 
 
 def _where(built: Any, rec: Any, t: float) -> dict[str, float]:

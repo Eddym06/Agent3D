@@ -1,7 +1,7 @@
 """Requisitos del diseño: se escriben antes de calcular, se guardan con el proyecto y se vuelven a mirar tras cada cambio.
 
 Cada uno acaba en `pass`, `fail` o `unknown`. Si no se puede medir o el cálculo está desfasado es `unknown`, nunca `pass`.
-Los rápidos (peso, tamaño, resistencia ya calculada) se leen al momento; los que miden geometría se calculan con checks.run y
+Los rápidos (peso, tamaño, resistencia ya calculada) se leen al momento; los que miden geometría o simulan se calculan con checks.run y
 caducan cuando cambia el diseño.
 """
 
@@ -27,8 +27,11 @@ from ..fea.study import studies
 from ..fits import stack
 from ..motion.kinematics import DOFS
 from ..motion.mjc import part_mass
+from ..motion.simulate import design_key
 from ..verify.gaps import Shapes, between
 from ..verify.walls import walls_of
+from . import function
+from .function import Function
 from .sweep import walk
 
 KEY = "checks/informe.json"
@@ -50,7 +53,7 @@ class Clearance(Model):
 
 
 class NoClash(Model):
-    """Ninguna pieza se mete en otra, ni quieta ni en todo el recorrido de las juntas."""
+    """Sin choques, ni quieto ni en todo el recorrido de las juntas."""
 
     kind: Literal["no_clash"] = "no_clash"
     joints: list[str] | None = Field(None, description="Juntas que recorrer de tope a tope, una a una. null = todas las que tengan recorrido; [] = solo la posición actual")
@@ -75,7 +78,7 @@ class Mass(Model):
 
 
 class Size(Model):
-    """Caber en una caja, por ejemplo la de la impresora."""
+    """Caber en una caja, como la de la impresora."""
 
     kind: Literal["size"] = "size"
     parts: list[str] = Field([], description="Vacío = todo el conjunto, montado")
@@ -83,7 +86,7 @@ class Size(Model):
 
 
 class Strength(Model):
-    """Factor de resistencia mínimo y, si se quiere, deformación máxima de un estudio."""
+    """Factor mínimo y deformación máxima de un estudio."""
 
     kind: Literal["strength"] = "strength"
     study: str
@@ -92,7 +95,7 @@ class Strength(Model):
 
 
 class Assembles(Model):
-    """Que el mecanismo monte aunque cada pieza salga con su error de fabricación."""
+    """Que monte pese al error de fabricación de cada pieza."""
 
     kind: Literal["assembles"] = "assembles"
     parts: list[str] = Field([], description="Vacío = todo el conjunto")
@@ -101,9 +104,9 @@ class Assembles(Model):
     size_mm: float | None = Field(None, ge=0, le=2, description="Como `size` en fits.stack")
 
 
-Rule = Annotated[Clearance | NoClash | Wall | Mass | Size | Strength | Assembles, Field(discriminator="kind")]
+Rule = Annotated[Clearance | NoClash | Wall | Mass | Size | Strength | Assembles | Function, Field(discriminator="kind")]
 RULE: TypeAdapter[Any] = TypeAdapter(Rule)
-SLOW = ("clearance", "no_clash", "wall", "assembles")
+SLOW = ("clearance", "no_clash", "wall", "assembles", "function")
 
 
 def items(doc: Document) -> dict[str, dict[str, Any]]:
@@ -129,6 +132,8 @@ def _more(n: int, one: str, many: str) -> str:
 
 
 def _refs(rule: Any) -> tuple[list[str], list[str]]:
+    if isinstance(rule, Function):
+        return function.refs(rule)
     parts = [getattr(rule, k) for k in ("a", "b", "part") if hasattr(rule, k)] + list(getattr(rule, "parts", []))
     return parts, list(getattr(rule, "joints", None) or [])
 
@@ -147,6 +152,8 @@ def _name(doc: Document, rule: Any) -> str:
             return f"Peso de {who(rule.parts)}, {_mm(rule.max_kg)} kg como mucho"
         case Size():
             return f"{who(rule.parts)[0].upper()}{who(rule.parts)[1:]} cabe en {' × '.join(map(_mm, rule.max_mm))} mm"
+        case Function():
+            return function.name_of(rule)
         case Assembles():
             return f"{who(rule.parts)[0].upper()}{who(rule.parts)[1:]} monta en {_mm(rule.min_percent)} de cada 100"
         case _:
@@ -159,6 +166,8 @@ def _key(doc: Document, rule: Any) -> str:
     if isinstance(rule, Wall):
         geo = doc.parts[rule.part].geometry if rule.part in doc.parts else None
         rows: Any = [geo]
+    elif isinstance(rule, Function):  # Parte siempre del montaje: dónde estén ahora las piezas no cuenta
+        rows = design_key(doc)
     else:
         ids = [rule.a, rule.b] if isinstance(rule, Clearance) else list(doc.parts)
         rows = [(p, doc.parts[p].geometry, doc.parts[p].home.model_dump(), doc.parts[p].pose.model_dump()) for p in ids if p in doc.parts]
@@ -229,9 +238,16 @@ def quick(ctx: Context, doc: Document, rule: Any) -> Answer:
                    value=good["factor"], limit=rule.min_factor, unit="", study=study.id, result=good["result"], estimate=True)
 
 
-def slow(ctx: Context, doc: Document, rule: Any, tick: Any) -> Answer:
+def slow(ctx: Context, doc: Document, rule: Any, tick: Any, label: str = "Prueba de función") -> Answer:
     store = ctx.geometry
     name = lambda p: doc.parts[p].name  # noqa: E731
+    if isinstance(rule, Function):
+        try:
+            return function.test(ctx, doc, rule, label, tick)
+        except A3DError as e:  # Una prueba que ya no se puede hacer no tumba las demás
+            if e.code in ("cancelled", "project_changed"):
+                raise
+            return _answer("unknown", f"{e.message} {e.hint or ''}".strip())
     if isinstance(rule, Wall):
         geo = doc.geometries[doc.parts[rule.part].geometry]
         if not geo.closed or geo.volume <= 0:
@@ -293,7 +309,7 @@ def report(ctx: Context, doc: Document | None = None) -> dict[str, Any]:
     kept, out = _stored(ctx), []
     for i in items(doc).values():
         rule = i["rule"]
-        row = {"id": i["id"], "name": i["name"] or _name(doc, rule), "why": i["why"], "author": i["author"], "rule": rule.model_dump(mode="json")}
+        row = {"id": i["id"], "name": i["name"] or _name(doc, rule), "why": i["why"], "author": i["author"], "rule": rule.model_dump(mode="json", exclude={"motion", "run"})}
         if gone := _missing(doc, rule):
             row |= _answer("unknown", gone)
         elif rule.kind not in SLOW:
@@ -325,19 +341,20 @@ class AddParams(Params):
 def add(ctx: Context, p: AddParams) -> dict[str, Any]:
     """Escribe algo que el diseño tiene que cumplir. Queda guardado con el proyecto y se vuelve a mirar después de cada cambio.
     Apunta los requisitos del usuario en cuanto los diga, antes de calcular: así el resultado no influye en el listón.
-    Clases: clearance (holgura entre dos piezas), no_clash (sin choques en todo el recorrido de las juntas), wall (pared mínima),
-    mass (peso), size (caber en una caja) y strength (factor mínimo de un estudio). Compruébalos con checks.run."""
+    Si se mueve, escribe también su trabajo con `function`. Compruébalos con checks.run."""
     every = items(ctx.doc)
     if len(every) >= MAX:
         raise A3DError("too_many_checks", f"Hay {MAX} requisitos, el máximo.", hint="Quita alguno con checks.remove.")
-    _validate(ctx, p.rule)
+    rule = _validate(ctx, p.rule)
     cid = new_id("rq")
-    every[cid] = {"name": p.name.strip(), "why": p.why.strip(), "author": ctx.actor, "rule": p.rule}
+    every[cid] = {"name": p.name.strip(), "why": p.why.strip(), "author": ctx.actor, "rule": rule}
     _save(ctx.doc, every)
-    return {"id": cid, "name": p.name.strip() or _name(ctx.doc, p.rule)}
+    return {"id": cid, "name": p.name.strip() or _name(ctx.doc, rule)}
 
 
-def _validate(ctx: Context, rule: Any) -> None:
+def _validate(ctx: Context, rule: Any, old: Any = None) -> Any:
+    if isinstance(rule, Function):
+        rule = function.fill(ctx, rule, old)
     parts, joints = _refs(rule)
     for pid in parts:
         ctx.part(pid)
@@ -350,6 +367,7 @@ def _validate(ctx: Context, rule: Any) -> None:
         raise A3DError("params_invalid", "La holgura es entre dos piezas distintas.", status=422)
     if isinstance(rule, Strength) and rule.study not in studies(ctx.doc):
         raise A3DError("study_not_found", "No existe ese estudio.", status=404, hint="Mira fea.list_studies.", details={"known": list(studies(ctx.doc))})
+    return rule
 
 
 class UpdateParams(Params):
@@ -365,8 +383,7 @@ def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
     every = items(ctx.doc)
     old = _get(every, p.check)
     if p.rule is not None:
-        _validate(ctx, p.rule)
-        old["rule"] = p.rule
+        old["rule"] = _validate(ctx, p.rule, old["rule"])
     old["name"] = old["name"] if p.name is None else p.name.strip()
     old["why"] = old["why"] if p.why is None else p.why.strip()
     _save(ctx.doc, every)
@@ -410,6 +427,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
     """Mide los requisitos pendientes o desfasados y devuelve todos con su estado. Hazlo después de cada cambio del diseño.
     no_clash mueve cada junta de tope a tope en 17 posiciones con la geometría real y acota dónde empieza el choque; las juntas se
     mueven una a una, no todas a la vez, y un roce muy breve entre dos posiciones puede escaparse.
+    `function` simula y da en `expect` lo medido en cada condición; si falla, `run` es la simulación, para verla.
     La resistencia no se calcula aquí: si sale unknown con `needs: fea.solve`, lánzala con ese estudio."""
     doc, app, project = ctx.doc, ctx.app, ctx.app.project
     every, kept = items(doc), _stored(ctx)
@@ -428,7 +446,7 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
                 ctx.job.check()
                 real((n + f) / len(todo), label)
 
-            fresh[i["id"]] = {"key": _key(doc, i["rule"]), "answer": slow(ctx, doc, i["rule"], tick), "at": time.time()}
+            fresh[i["id"]] = {"key": _key(doc, i["rule"]), "answer": slow(ctx, doc, i["rule"], tick, label), "at": time.time()}
         finally:
             ctx.job.progress = real  # type: ignore[method-assign]
     with app.bus.lock:
