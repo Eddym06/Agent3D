@@ -563,7 +563,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     meshed = {frozenset(mech.body_of[doc.joints[x].child] for x in (c.first, c.second)) for c in doc.couplings.values() if c.kind in ("gear", "rack", "screw")}
     hinged = {frozenset((mech.body_of[j.parent], mech.body_of[j.child])) for j in doc.joints.values()}
     # Dos cuerpos que solo giran uno respecto al otro: lo que está a distinta altura o a distinto radio del eje no se toca nunca.
-    axles = {frozenset((mech.body_of[e.joint.parent], mech.body_of[e.joint.child])): e.joint for e in mech.tree if e.joint.type == "revolute"}
+    axles = _axles(mech)
     rings: dict[tuple[str, str], np.ndarray] = {}  # la misma pieza se compara con todas las del otro cuerpo
     of = np.array([mech.body_of[p] for p in pids], int)
     whole = np.array([mech.component[b] for b in of.tolist()], int)
@@ -584,6 +584,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     # Las que no se encuentran ni con la pieza entera se quitan de golpe; forma a forma solo se miran las que quedan.
     away = _never_whole(sweeps, pids, one, two) | _never_turning(axles, mech, ties, one, two, lows, highs)
     away &= ~near & ~geared
+    away |= _never_lathe(doc, store, axles, mech, ties, pids, poses, one, two, away | geared, check)
     for t in np.flatnonzero(~away & (geared | near | (swept[one] & swept[two]) | np.isin(ties, keyed(axles)))).tolist():
         check()
         a, b = pids[one[t]], pids[two[t]]
@@ -842,6 +843,77 @@ def _never_whole(sweeps: dict[str, list[tuple[np.ndarray, np.ndarray]] | None], 
     whole = [everywhere if (s := sweeps[p]) is None else (np.min([lo for lo, _ in s], axis=0), np.max([hi for _, hi in s], axis=0)) for p in pids]
     lo, hi = (np.array([w[k] for w in whole]).reshape(-1, 3) for k in (0, 1))
     return ~((lo[one] - 1e-4 <= hi[two]) & (lo[two] - 1e-4 <= hi[one])).all(axis=1)
+
+
+def _axles(mech: Mechanism) -> dict[frozenset[int], Joint]:
+    """Las parejas de cuerpos que solo giran uno respecto al otro, con su eje: unidas por un giro o por varios sobre la misma línea,
+    como los tambores de una caja de cambios."""
+    out = {frozenset((mech.body_of[e.joint.parent], mech.body_of[e.joint.child])): e.joint for e in mech.tree if e.joint.type == "revolute"}
+    lines: list[tuple[np.ndarray, np.ndarray, Joint, list[tuple[int, int]]]] = []
+    for e in mech.tree:
+        if e.joint.type != "revolute":
+            continue
+        axis, origin = np.array(e.joint.axis, float) / np.linalg.norm(e.joint.axis), np.array(e.joint.origin, float)
+        ends = (mech.body_of[e.joint.parent], mech.body_of[e.joint.child])
+        for way, point, _, edges in lines:
+            if np.linalg.norm(np.cross(way, axis)) < 1e-6 and np.linalg.norm(np.cross(origin - point, way)) < 1e-4:
+                edges.append(ends)
+                break
+        else:
+            lines.append((axis, origin, e.joint, [ends]))
+    for _, _, joint, edges in lines:
+        groups: list[set[int]] = []
+        for ends in edges:
+            joined = [g for g in groups if g & set(ends)]
+            groups = [g for g in groups if not g & set(ends)] + [set(ends).union(*joined)]
+        for g in groups:
+            for pair in itertools.combinations(sorted(g), 2):
+                out.setdefault(frozenset(pair), joint)
+    return out
+
+
+def _lathe(points: np.ndarray, triangles: np.ndarray, axis: np.ndarray, origin: np.ndarray) -> np.ndarray:
+    """Por cada triángulo de la malla real, el anillo que barre al girar: radio menor, radio mayor, altura menor y altura mayor (mm), sin repetir."""
+    rel = points - origin
+    along = rel @ axis
+    flat = (rel - along[:, None] * axis)[triangles]  # (n, 3 vértices, 3)
+    far = np.linalg.norm(flat, axis=2)
+    close = np.full(len(triangles), np.inf)
+    for i in range(3):  # lo que dista del eje cada lado del triángulo
+        a, side = flat[:, i], flat[:, (i + 1) % 3] - flat[:, i]
+        t = np.clip(-(a * side).sum(axis=1) / np.maximum((side * side).sum(axis=1), 1e-12), 0, 1)
+        close = np.minimum(close, np.linalg.norm(a + t[:, None] * side, axis=1))
+    # Si el eje pasa por dentro del triángulo, el radio menor es cero.
+    turn = [(np.cross(flat[:, i], flat[:, (i + 1) % 3]) @ axis) for i in range(3)]
+    close[np.all([x >= 0 for x in turn], axis=0) | np.all([x <= 0 for x in turn], axis=0)] = 0.0
+    high = along[triangles]
+    grid = 100.0  # a la centésima y siempre hacia fuera: una pieza de torno queda en unas decenas de anillos
+    low, top = np.floor(np.column_stack([close, high.min(axis=1)]) * grid), np.ceil(np.column_stack([far.max(axis=1), high.max(axis=1)]) * grid)
+    return np.unique(np.column_stack([low[:, 0], top[:, 0], low[:, 1], top[:, 1]]), axis=0) / grid
+
+
+def _never_lathe(doc: Document, store: GeometryStore, axles: dict[frozenset[int], Joint], mech: Mechanism, ties: np.ndarray, pids: list[str],
+                 poses: dict[str, np.ndarray], one: np.ndarray, two: np.ndarray, done: np.ndarray, check: Callable[[], None]) -> np.ndarray:
+    """Qué parejas que solo giran sobre un eje común no se tocan en ninguna vuelta, mirando el perfil de la malla real y no la forma simplificada.
+    Discos metidos en un tambor, casquillos, anillos: su holgura es menor que el error de las formas de choque, que los atascarían."""
+    out = np.zeros(len(one), bool)
+    seen: dict[tuple[str, str], np.ndarray] = {}
+    for pair, axle in axles.items():
+        if len(pair) != 2:
+            continue
+        here = np.flatnonzero((ties == min(pair) * len(mech.bodies) + max(pair)) & ~done)
+        axis, origin = np.array(axle.axis, float) / np.linalg.norm(axle.axis), np.array(axle.origin, float)
+        for t in here.tolist():
+            check()
+            rings = []
+            for pid in (pids[one[t]], pids[two[t]]):
+                if (pid, axle.id) not in seen:
+                    mesh = solid(store, doc.parts[pid].geometry)
+                    seen[pid, axle.id] = _lathe(mesh.vertices @ poses[pid][:3, :3].T + poses[pid][:3, 3], mesh.faces, axis, origin)
+                rings.append(seen[pid, axle.id])
+            a, b = rings
+            out[t] = len(a) * len(b) <= 4_000_000 and bool(_apart_turning(a, b).all())
+    return out
 
 
 def _never_turning(axles: dict[frozenset[int], Joint], mech: Mechanism, ties: np.ndarray, one: np.ndarray, two: np.ndarray,
