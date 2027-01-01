@@ -24,7 +24,7 @@ import numpy as np
 from ...core.errors import A3DError
 from ...core.geometry import GeometryStore
 from ...core.models import Document, Joint, Motor
-from . import nearby, smooth
+from . import clutch, nearby, smooth
 from .kinematics import DOFS, WORLD, Mechanism, axes, chain, limits_of, measure, pose_matrix
 from .shapes import quat, rot, solid
 
@@ -77,6 +77,11 @@ class Coupling:
 CATCH_UP = 0.01  # s que tarda un motor en compensar lo que no se sabe de antemano (rozamiento, choques, lo que empuja otro motor)
 
 
+def pace(dt: float) -> float:
+    """rad/s: lo deprisa que responde un motor sin ganancias puestas a mano."""
+    return min(300.0, 0.15 / dt)
+
+
 class Steady:
     """Hace que cada motor cumpla lo pedido con carga encima, como el controlador de un servo de verdad.
 
@@ -106,6 +111,9 @@ class Steady:
             mujoco.mj_solveM(m, b.data, rest, unitary)
             free = 1 / max(float(rest[0, dof]), 1e-12)
             self.inertia[i] = seen[jid] * min(1.0, free / max(float(full[dof, dof]), 1e-9))
+        # Midiendo deprisa una carga mucho mayor que su propio eje, el motor se pasaría de largo y volvería: tarda más cuanto más puede arrastrar.
+        heavier = dragged(b, full, seen)
+        self.catch = np.array([max(CATCH_UP, heavier[jid] / pace(self.dt)) for jid in self.at])
         self.extra = np.zeros(len(self.at))
         # En un mecanismo cerrado, parte de la carga la lleva el otro lado: no se sabe de antemano y hay que medirla.
         self.closed = bool(b.welds)
@@ -144,7 +152,7 @@ class Steady:
             known = np.zeros_like(known)
         missing = d.actuator_force[self.act] + known - self.mass * d.qacc[self.dof]
         extra = self.extra[self.rows]
-        extra = np.clip(extra + min(0.5, self.dt / CATCH_UP) * (missing - extra), -most, most)
+        extra = np.clip(extra + np.minimum(0.5, self.dt / self.catch[self.rows]) * (missing - extra), -most, most)
         if np.isfinite(extra).all() and np.isfinite(known).all():
             self.extra[self.rows] = extra
             m.actuator_biasprm[self.act, 0] = extra - known
@@ -172,6 +180,7 @@ class Built:
     spec: mujoco.MjSpec | None = None
     threads: int = 0  # entre cuántos se reparte el cálculo de cada paso
     losses: list[tuple[str, int, float, float]] = field(default_factory=list)  # acople, grado de libertad, parte que se pierde y rozamiento propio de su junta
+    clutches: list[clutch.Plate] = field(default_factory=list)  # embragues y frenos
     steady: Steady | None = None  # los motores que compensan su carga
     near: nearby.Nearby | None = None  # en conjuntos grandes, quien elige qué parejas se miran
     false_start: set[str] = field(default_factory=set)  # piezas cuyas formas simplificadas empiezan metidas en otra que en realidad no tocan
@@ -716,6 +725,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
         # MuJoCo pesa el error con la inercia del husillo sin contar el paso, que es diminuto: sin la mayor rigidez posible la rosca sería de goma.
         eq.solref, eq.solimp = [2 * dt, 1], [0.9999, 0.9999, 1e-4, 0.5, 2]
 
+    clutch.add_tendons(spec, doc, mech, dt)
     for jid, motor in motors.items():
         act = spec.add_actuator(name=jid, target=f"{jid}/0", trntype=mujoco.mjtTrn.mjTRN_JOINT)
         if motor.max_force:
@@ -805,6 +815,7 @@ def build(doc: Document, store: GeometryStore, hulls: dict[str, list[np.ndarray]
     _tune_motors(built, motors, dt)
     _calm_springs(built)
     at = {jm.joint.id: jm.dof[0] for jm in maps}
+    built.clutches = clutch.plates(doc, built.model)
     built.losses = [(tid, at[j], arm * lost, float(built.model.dof_frictionloss[at[j]])) for tid, j, arm, lost in losses if j in at]
     return built
 
@@ -1031,12 +1042,22 @@ def moved_inertia(b: Built, full: np.ndarray) -> dict[str, float]:
     return {k: own[k] + sum(own[o] * (r * unit(o) / unit(k)) ** 2 for o, r in chain(b.mech.doc, k).items() if o in own) for k in own}
 
 
+def dragged(b: Built, full: np.ndarray, seen: dict[str, float]) -> dict[str, float]:
+    """Cuántas veces su propia inercia puede acabar moviendo cada junta cuando le aprieten un embrague. Sin embragues, 1."""
+    dof, out = {jm.joint.id: jm.dof[0] for jm in b.joints}, dict.fromkeys(seen, 1.0)
+    for c in clutch.clutches(b.mech.doc).values():
+        way = clutch.spin(b.mech, c["a"], c["b"], c["name"])
+        for jid in way:
+            out[jid] = max(out[jid], 1 + sum(float(full[dof[o], dof[o]]) for o in way if o != jid) / seen[jid])
+    return out
+
+
 def _tune_motors(b: Built, motors: dict[str, Motor], dt: float) -> None:
     """Ganancias. Si no se dan, salen de la inercia que ve cada junta, para que el motor sea rígido pero estable."""
     model, data = b.model, b.data
     full = np.zeros((model.nv, model.nv))
     mujoco.mj_fullM(model, data, full)
-    omega = min(300.0, 0.15 / dt)
+    omega = pace(dt)
     seen = moved_inertia(b, full)
     at = {jm.joint.id: jm for jm in b.joints}
     unit = lambda k: math.radians(1) if DOFS[at[k].joint.type][0] == "r" else MM  # noqa: E731

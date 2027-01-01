@@ -11,6 +11,7 @@ from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
 from ...core.models import Coupling, Document, FaceRef, Joint, JointType, Limits, Motor, Spring, Vec3
 from ...core.project import new_id
+from .clutch import clutches
 from .hardware import Link, idle_leaves, is_hardware, settle
 from .kinematics import DOFS, UNIT, WORLD, Mechanism, inverse, limits_of, matrix_pose, pose_matrix
 
@@ -465,6 +466,7 @@ def list_(ctx: Context) -> dict[str, Any]:
         "joints": [r for r in rows if r not in short],
         **({"fixed": [{k: r[k] for k in ("id", "name", "parent", "child")} for r in short]} if short else {}),
         **({"couplings": [c.model_dump() for c in ctx.doc.couplings.values()]} if ctx.doc.couplings else {}),
+        **({"clutches": [*held.values()]} if (held := clutches(ctx.doc)) else {}),
         "rigid_groups": [ids for ids in mech.bodies if len(ids) > 1],
         "loose_parts": [pid for pid in ctx.doc.parts if pid not in used],
         "grounded": any(j.parent is None for j in ctx.doc.joints.values()),

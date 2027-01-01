@@ -15,6 +15,7 @@ from ...core.bus import Context, Params, command
 from ...core.errors import A3DError
 from ...core.models import Document, Motor, Pose, Vec3
 from ...core.project import new_id
+from .clutch import Gear, Shift, clutches
 from .joints import get_joint, refresh_values
 from .kinematics import DOFS, Mechanism, chain, limits_of, pose_matrix
 from .mjc import MM, Built, build
@@ -85,6 +86,32 @@ class StopParam(Params):
     below: float | None = None
 
 
+class ClutchPoint(Params):
+    t: float = Field(ge=0, description="s")
+    value: float = Field(ge=0, le=1)
+
+
+class ClutchParam(Params):
+    clutch: str
+    points: list[ClutchPoint] = Field(min_length=1, description="Cuánto se aprieta en el tiempo, de 0 a 1")
+
+
+class GearParam(Params):
+    name: str = Field(max_length=40)
+    clutches: list[str] = Field([], description="Los que van apretados; los demás, sueltos")
+    up: float | None = Field(None, ge=0, description="Pasa a la siguiente desde esta velocidad de `joint`, grados/s")
+    down: float | None = Field(None, ge=0, description="Vuelve a la anterior por debajo de esta; menor que el `up` de la anterior")
+
+
+class ShiftParam(Params):
+    joint: str = Field(description="Junta cuya velocidad decide el cambio: la salida")
+    input: str | None = Field(None, description="Junta de entrada: con ella se mide la relación de cada marcha")
+    gears: list[GearParam] = Field(min_length=1, max_length=16, description="En orden. Una sola = marcha fija")
+    seconds: float = Field(0.2, ge=0, le=5, description="Lo que tarda en apretar del todo")
+    release: float | None = Field(None, ge=0, le=5, description="Lo que tarda en soltar; vacío = la cuarta parte")
+    start: float = Field(0, ge=0, description="s que se queda en la primera de la lista")
+
+
 class SimulateParams(Params):
     duration: float = Field(3.0, gt=0, le=120, description="s de tiempo simulado")
     gravity: Vec3 = Field((0.0, 0.0, -9.81), description="m/s² en el mundo; Z apunta hacia arriba")
@@ -96,6 +123,8 @@ class SimulateParams(Params):
     ramp: float = Field(0.4, ge=0, le=10, description="s que tarda un objetivo constante en alcanzarse")
     loads: list[LoadParam] = Field([], description="Fuerzas externas sobre piezas")
     initial: list[Initial] = Field([], description="Velocidades iniciales; las posiciones iniciales son las actuales")
+    clutches: list[ClutchParam] = Field([], description="Embragues de joints.clutch que se aprietan o sueltan en marcha; los demás siguen como están")
+    shift: ShiftParam | None = Field(None, description="Caja automática: qué embragues lleva cada marcha y cuándo cambia")
     stop_when: list[StopParam] = Field([], description="Termina antes si se cumple cualquiera")
     draft: bool = Field(False, description="Borrador: formas de choque simplificadas y paso doble. Más rápido y menos exacto")
     fps: int = Field(60, ge=10, le=240, description="Fotogramas guardados por segundo")
@@ -157,6 +186,27 @@ def _motors(doc: Document, p: SimulateParams) -> tuple[dict[str, Motor], dict[st
     return motors, signals
 
 
+def _clutches(doc: Document, p: SimulateParams) -> tuple[dict[str, tuple[np.ndarray, np.ndarray]], Shift | None]:
+    have = clutches(doc)
+    for cid in [*(x.clutch for x in p.clutches), *(c for g in p.shift.gears for c in g.clutches)] if p.shift else [x.clutch for x in p.clutches]:
+        if cid not in have:
+            raise A3DError("clutch_not_found", "Ese embrague no existe.", hint="Créalo con joints.clutch; los que hay están en joints.list.", details={"clutch": cid})
+    signals = {}
+    for x in p.clutches:
+        points = sorted((q.t, q.value) for q in x.points)
+        signals[x.clutch] = np.array([q[0] for q in points]), np.array([q[1] for q in points])
+    if (s := p.shift) is None:
+        return signals, None
+    for jid in (s.joint, s.input):
+        if jid is not None and DOFS[get_joint(doc, jid).type][:1] != "r":
+            raise A3DError("params_invalid", f"«{doc.joints[jid].name}» no es un giro.", hint="El cambio mira juntas de giro.")
+    for low, high in zip(s.gears, s.gears[1:], strict=False):
+        if low.up is not None and high.down is not None and high.down >= low.up:
+            raise A3DError("params_invalid", f"Entre «{low.name}» y «{high.name}» cambiaría sin parar: baja a {high.down:g} y sube a {low.up:g}.", hint="`down` tiene que ser menor que el `up` de la marcha anterior.")
+    rad = lambda v: None if v is None else math.radians(v)  # noqa: E731
+    return signals, Shift(s.joint, [Gear(g.name, set(g.clutches), rad(g.up), rad(g.down)) for g in s.gears], s.seconds, s.start, s.seconds / 4 if s.release is None else s.release, s.input)
+
+
 def missed(doc: Document, motors: dict[str, Motor], signals: dict[str, tuple[np.ndarray, np.ndarray]], rec: Any, unit_of: dict[str, float]) -> list[str]:
     """Motores que no llegaron a lo pedido. El valor final solo no lo delata."""
     out = []
@@ -201,6 +251,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     for pid in [*p.anchors, *(x.part for x in p.loads)]:
         ctx.part(pid)
     motors, signals = _motors(doc, p)
+    _clutches(doc, p)
     job.progress(None, "Preparando formas de choque")
     hulls = convex_parts(ctx.app.jobs, store, [x.geometry for x in doc.parts.values()], draft=p.draft, job=job,
                          names={x.geometry: x.name for x in reversed(doc.parts.values())})
@@ -266,6 +317,7 @@ def simulate_(ctx: Context, p: SimulateParams) -> dict[str, Any]:
     skip: frozenset[tuple[str, str]] = frozenset()
     tell = lambda f, t: job.progress(begun + (1 - begun) * f, f"{t:.2f} de {p.duration:g} s".replace(".", ","))  # noqa: E731
     for attempt in range(5):
+        plan.clutches, plan.shift = _clutches(doc, p)  # Cada intento empieza en la primera marcha
         try:
             rec = simulate(built, plan, tell, doc)
         except A3DError as exc:

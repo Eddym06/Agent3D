@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 295 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 296 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -643,6 +643,22 @@ Pone en el menú «+» de la persona hasta cuatro cosas concretas que valdría l
 
 ## Juntas
 
+### joints(do="clutch")
+*Embrague o freno* · modifica el proyecto; se deshace con project_history(do="undo")
+
+Crea, cambia o quita un embrague o un freno de fricción entre dos piezas que giran sobre el mismo eje, sin junta entre ellas. En motion_simulate se aprieta y suelta en marcha con `clutches`, o como caja automática con `shift`. Fuera de la física no mueve nada.
+
+- `clutch` (texto): El que se cambia; vacío = uno nuevo
+- `a` (texto): Pieza
+- `b` (texto): La otra pieza; en un freno, la carcasa. Vacío = suelo
+- `torque` (número; mín. 0): N·m que aguanta sin resbalar: caras × rozamiento × fuerza × radio medio
+- `name` (texto)
+- `on` (sí/no): Apretado al empezar
+- `remove` (sí/no; por defecto `false`)
+
+`joints({"do": "clutch", "a": "p_volante", "b": "p_disco", "torque": 2.5, "name": "Embrague"})`  
+`joints({"do": "clutch", "clutch": "c_1a2b3c4d", "on": true})`  
+
 ### joints(do="couple")
 *Acoplar juntas* · modifica el proyecto; se deshace con project_history(do="undo")
 
@@ -1013,6 +1029,22 @@ Simula el ensamble con física real desde la posición actual: gravedad, masas, 
 - `initial` (lista de objeto): Velocidades iniciales; las posiciones iniciales son las actuales
   - `joint`* (texto)
   - `velocity`* (número): Velocidad inicial, grados/s o mm/s
+- `clutches` (lista de objeto): Embragues de joints(do="clutch") que se aprietan o sueltan en marcha; los demás siguen como están
+  - `clutch`* (texto)
+  - `points`* (lista de objeto): Cuánto se aprieta en el tiempo, de 0 a 1
+    - `t`* (número; mín. 0): s
+    - `value`* (número; de 0 a 1)
+- `shift` (objeto): Caja automática: qué embragues lleva cada marcha y cuándo cambia
+  - `joint`* (texto): Junta cuya velocidad decide el cambio: la salida
+  - `input` (texto): Junta de entrada: con ella se mide la relación de cada marcha
+  - `gears`* (lista de objeto): En orden. Una sola = marcha fija
+    - `name`* (texto)
+    - `clutches` (lista de texto): Los que van apretados; los demás, sueltos
+    - `up` (número; mín. 0): Pasa a la siguiente desde esta velocidad de `joint`, grados/s
+    - `down` (número; mín. 0): Vuelve a la anterior por debajo de esta; menor que el `up` de la anterior
+  - `seconds` (número; de 0 a 5): Lo que tarda en apretar del todo
+  - `release` (número; de 0 a 5): Lo que tarda en soltar; vacío = la cuarta parte
+  - `start` (número; mín. 0): s que se queda en la primera de la lista
 - `stop_when` (lista de objeto): Termina antes si se cumple cualquiera
   - `joint`* (texto)
   - `channel` (`value` / `velocity` / `force` / `torque` / `motor`)
