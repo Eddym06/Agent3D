@@ -1,9 +1,10 @@
-import { CheckCircle, CrosshairSimple, Plus, Question, Trash, XCircle } from "@phosphor-icons/react";
+import { CheckCircle, CrosshairSimple, Play, Plus, Question, Trash, XCircle } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { num, t } from "../../core/i18n";
 import { useStore } from "../../core/store";
 import { Button, Empty, Field, IconButton, type IconType, NumberInput } from "../../ui";
-import { add, type Kind, measure, moveThere, refresh, remove, type Row, type Rule, show, type Status, useChecks } from "./state";
+import { add, type Kind, measure, moveThere, refresh, remove, type Row, type Rule, show, type Status, useChecks, watch } from "./state";
+import { lines, seconds, tally } from "./expect";
 import "./checks.css";
 
 const ICON: Record<Status, IconType> = { pass: CheckCircle, fail: XCircle, unknown: Question };
@@ -39,20 +40,40 @@ function said(row: Row): string {
   return s === key ? row.text : s;
 }
 
+/** Qué se pidió en cada condición y qué salió. */
+function Conditions({ row }: { row: Row }) {
+  return (
+    <ul className="checks-expect" aria-label={t("checks.expect")}>
+      {lines(row).map((x, i) => {
+        const Icon = ICON[x.status];
+        return (
+          <li key={i} data-status={x.status}>
+            <span className="checks-icon" data-status={x.status}><Icon size={14} weight={x.status === "unknown" ? "regular" : "fill"} aria-label={t(`checks.status.${x.status}`)} /></span>
+            <span className="checks-text"><strong>{x.name}</strong><span>{x.detail}</span></span>
+            {x.value && <b className="mono">{x.value}</b>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Item({ row }: { row: Row }) {
   const on = useChecks((s) => s.focus === row.id), Icon = ICON[row.status];
   return (
     <li data-on={on || undefined}>
       <button type="button" className="checks-item" aria-expanded={on} onClick={() => void show(row)}>
         <span className="checks-icon" data-status={row.status}><Icon size={16} weight={row.status === "unknown" ? "regular" : "fill"} aria-label={t(`checks.status.${row.status}`)} /></span>
-        <span className="checks-text"><strong>{title(row)}</strong><span>{said(row)}</span></span>
+        <span className="checks-text"><strong>{title(row)}</strong><span>{(on && tally(row)) || said(row)}</span></span>
       </button>
       {on && (
         <div className="checks-more">
           {row.why && <p>{row.why}</p>}
+          {row.rule.kind === "function" && <Conditions row={row} />}
           {row.notes?.map((n) => <p key={n} className="muted">{n}</p>)}
           <div>
             {row.joint && row.at !== undefined && <Button icon={CrosshairSimple} onClick={() => void moveThere(row)}>{t("checks.there")}</Button>}
+            {row.run && row.at !== undefined && <Button icon={Play} onClick={() => void watch(row)}>{t("checks.watch", { a: seconds(row.at) })}</Button>}
             <span />
             <IconButton icon={Trash} label={t("checks.remove")} onClick={() => void remove(row.id)} />
           </div>

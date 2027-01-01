@@ -174,6 +174,7 @@ export async function openRun(id: string, then: "play" | "show" | "keep" = "play
     useStore.getState().toast({ kind: "error", message: t("motion.runLost"), hint: t("motion.runLostHint") });
     return;
   }
+  if (then === "keep" && get().run) return;  // Mientras bajaba la última, alguien pidió otra
   if (get().run !== run) { stopLive(); set({ run, time: 0, hover: null }); }
   // El almacén principal decide si aparece la franja inferior: este toque hace que lo recalcule.
   useStore.setState({});
