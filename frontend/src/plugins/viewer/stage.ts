@@ -5,7 +5,7 @@ import {
 import type { Camera, Part, Pose, Selection, Session } from "../../core/contract.gen";
 import { lookOf } from "../../core/finish";
 import { DUR, easeInOutCubic, easeOutExpo, motionScale } from "../../core/motion";
-import type { CaptureOptions, PickHit, SceneApi, Vec3 } from "../../core/scene";
+import type { CaptureOptions, Film, PickHit, SceneApi, Vec3 } from "../../core/scene";
 import type { Doc } from "../../core/store";
 import { blendCamera, CameraRig, fitBox, halfHeight, setDepth, type ViewCamera, VIEWS, type ViewName } from "./cameras";
 import { buildReflections, environment } from "./environments";
@@ -641,7 +641,7 @@ export class Stage implements SceneApi {
 
   private onResize = () => {
     const { clientWidth: w, clientHeight: h } = this.host;
-    if (!w || !h) return;
+    if (!w || !h || this.lent) return;
     this.applySize();
     this.rig.resize(w / h);
     this.render();
@@ -716,7 +716,7 @@ export class Stage implements SceneApi {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
-  private draw(camera: ViewCamera, { layers = true, background = true } = {}) {
+  private draw(camera: ViewCamera, { layers = true, background = true, marks = layers }: { layers?: boolean; background?: boolean; marks?: boolean } = {}) {
     this.scene.updateMatrixWorld();
     const stand = this.stand();
     if ((stand?.studio ?? null) !== this.studio) this.enterStudio(stand?.studio ?? null);
@@ -730,7 +730,7 @@ export class Stage implements SceneApi {
     this.uniforms.uProjection.value.copy(camera.projectionMatrix);
     const shown = this.layers.visible, frame = this.frame.visible;
     this.layers.visible = shown && layers;
-    this.frame.visible = frame && layers;
+    this.frame.visible = frame && marks;
     const hidden: Object3D[] = background && !this.studio ? [] : [this.backdrop.mesh, this.plane.mesh, this.contact.mesh].filter((m) => m.visible);
     if (stand && layers) {
       if (stand.ground && background && this.plane.mesh.visible) hidden.push(this.plane.mesh);
@@ -742,11 +742,11 @@ export class Stage implements SceneApi {
     hidden.forEach((m) => { m.visible = true; });
     this.layers.visible = shown;
     this.frame.visible = frame;
-    if (layers && !this.outline.empty) this.outline.render(this.renderer, camera);
+    if (marks && !this.outline.empty) this.outline.render(this.renderer, camera);
   }
 
   private render() {
-    if (this.disposed) return;
+    if (this.disposed || this.lent) return;
     this.bounds();
     this.rig.refresh();
     const { clientWidth: w, clientHeight: h } = this.host;
@@ -757,18 +757,19 @@ export class Stage implements SceneApi {
     this.onView?.(this.rig.active, step);
   }
 
-  private inXr = false;
+  /** El lienzo lo usa otro: unas gafas o un video. La pantalla no se dibuja. */
+  private lent = false;
   worldBox = () => (this.stand()?.reach ?? this.bounds()).clone();
   /** En las gafas no hay efectos de pantalla: se dibuja directo, sin adornos de selección y con la misma vida por fotograma. */
   presentXr = async (session: XRSession, rig: Group, each: () => void) => {
     const { xr } = this.renderer, camera = new PerspectiveCamera(70, 1, 0.03, 60), size = this.renderer.getSize(new Vector2()), ratio = this.renderer.getPixelRatio();
-    cancelAnimationFrame(this.raf); this.raf = 0; this.inXr = true;
+    cancelAnimationFrame(this.raf); this.raf = 0; this.lent = true;
     const back = () => {
       this.renderer.setAnimationLoop(null);
       xr.enabled = false;
       rig.removeFromParent();
       this.renderer.setPixelRatio(ratio); this.renderer.setSize(size.x, size.y, false);
-      this.inXr = false; this.last = 0; this.stale.shadows = true; this.invalidate();
+      this.lent = false; this.last = 0; this.stale.shadows = true; this.invalidate();
     };
     try {
       xr.enabled = true;
@@ -838,7 +839,7 @@ export class Stage implements SceneApi {
   // --- SceneApi ---------------------------------------------------------------------------
   /** El resalte de una capa cambió. */
   touchOutline() { this.stale.outline = true; this.invalidate(); }
-  invalidate = () => { if (this.inXr) return; if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.tick); };
+  invalidate = () => { if (this.lent) return; if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.tick); };
   partIds = () => [...this.nodes.keys()];
   partObject = (id: string) => this.nodes.get(id)?.group;
 
@@ -1034,34 +1035,57 @@ export class Stage implements SceneApi {
     return { part: id, face: node.overlay || inside ? null : faceAt(this.ready.get(node.geometry)!.faces, found.hit.faceIndex!), point: found.hit.point.toArray(), normal: normal.toArray() };
   }
 
-  /** Dibuja en el propio lienzo con el tamaño pedido y lo restaura antes de que el navegador lo muestre. */
-  async capture({ width, height, camera, transparent = false, layers = true }: CaptureOptions): Promise<Blob> {
-    this.bounds();
-    const cam = this.rig.detached(camera ?? this.rig.get(), width / height);
-    setDepth(cam, cam.position.distanceTo(new Vector3(...(camera ?? this.rig.get()).target)), this.sphere);
-    const canvas = new OffscreenCanvas(width, height);
+  /** Pone el lienzo a un tamaño fijo, sin el ajuste a la pantalla. Devuelve cómo dejarlo como estaba. */
+  private borrow(width: number, height: number): () => void {
     const size = this.renderer.getSize(new Vector2()), ratio = this.renderer.getPixelRatio(), hatch = this.uniforms.uHatch.value;
-    const aspect = this.backdrop.mesh.material.uniforms.aspect!;
-    try {
-      this.renderer.setPixelRatio(1);
-      this.renderer.setSize(width, height, false);
-      this.outline.setColor(this.accent, 2.6);
-      this.uniforms.uHatch.value = 9;
-      aspect.value = width / height;
-      this.plane.follow(new Vector3(...(camera ?? this.rig.get()).target), cam.position.distanceTo(new Vector3(...(camera ?? this.rig.get()).target)));
-      // Sin capas tampoco debe quedar la sombra de lo que hay en ellas.
-      const redo = !layers && this.layers.visible;
-      if (redo) { this.layers.visible = false; this.stale.shadows = true; }
-      this.draw(cam, { layers, background: !transparent });
-      if (redo) { this.layers.visible = true; this.stale.shadows = true; }
-      canvas.getContext("2d")!.drawImage(this.renderer.domElement, 0, 0);
-    } finally {
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.outline.setColor(this.accent, 2.6);
+    this.uniforms.uHatch.value = 9;
+    return () => {
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(size.x, size.y, false);
       this.outline.setColor(this.accent, 2.6 * ratio);
       this.uniforms.uHatch.value = hatch;
       this.render();
-    }
+    };
+  }
+
+  /** Dibuja desde una cámara en el lienzo ya prestado. */
+  private shoot(camera: Camera, aspect: number, options: { layers: boolean; background?: boolean; marks?: boolean }) {
+    this.bounds();
+    const cam = this.rig.detached(camera, aspect), target = new Vector3(...camera.target), distance = cam.position.distanceTo(target);
+    setDepth(cam, distance, this.sphere);
+    this.backdrop.mesh.material.uniforms.aspect!.value = aspect;
+    this.plane.follow(target, distance);
+    // Sin capas tampoco debe quedar la sombra de lo que hay en ellas.
+    const redo = !options.layers && this.layers.visible;
+    if (redo) { this.layers.visible = false; this.stale.shadows = true; }
+    this.draw(cam, options);
+    if (redo) { this.layers.visible = true; this.stale.shadows = true; }
+  }
+
+  /** Dibuja en el propio lienzo con el tamaño pedido y lo restaura antes de que el navegador lo muestre. */
+  async capture({ width, height, camera, transparent = false, layers = true }: CaptureOptions): Promise<Blob> {
+    const canvas = new OffscreenCanvas(width, height), back = this.borrow(width, height);
+    try {
+      this.shoot(camera ?? this.rig.get(), width / height, { layers, background: !transparent });
+      canvas.getContext("2d")!.drawImage(this.renderer.domElement, 0, 0);
+    } finally { back(); }
     return canvas.convertToBlob({ type: "image/png" });
   }
+  film = (width: number, height: number): Film => {
+    cancelAnimationFrame(this.raf); this.raf = 0; this.lent = true;
+    for (const channel of [...this.tweens.keys()]) this.cancel(channel);
+    const back = this.borrow(width, height);
+    return {
+      shot: (camera, layers) => {
+        const off = this.layers.children.filter((x) => x.visible && !layers.includes(x.name));
+        off.forEach((x) => { x.visible = false; });
+        try { this.shoot(camera, width / height, { layers: true, marks: false }); } finally { off.forEach((x) => { x.visible = true; }); }
+        return this.renderer.domElement;
+      },
+      end: () => { this.lent = false; this.last = 0; this.stale.shadows = true; back(); this.onResize(); this.invalidate(); },
+    };
+  };
 }

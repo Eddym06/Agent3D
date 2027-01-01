@@ -1,6 +1,6 @@
 # Herramientas
 
-Generado con `agent3d skill`; no lo edites a mano. 54 herramientas para 296 acciones.
+Generado con `agent3d skill`; no lo edites a mano. 55 herramientas para 297 acciones.
 
 Los parámetros marcados con * son obligatorios. Unidades: mm, grados, kg, N, N·m, MPa y s, salvo que se indique otra.
 
@@ -3972,3 +3972,26 @@ Quién está, módulos con su estado, encajes y tus mensajes nuevos.
 Espera mensajes, un cambio en los módulos o el fin de una pausa. Repite si vuelve vacío.
 
 - `seconds` (número; de 0 a 40; por defecto `30`)
+
+
+## video
+
+### video(do="make")
+*Hacer un video* · acción sobre archivos o el historial; cálculo largo (trabajo)
+
+Graba un video MP4 del proyecto: vuelta, despiece, montaje, corte y simulaciones, con sus rótulos. Lo dibuja una ventana abierta de Agent3D; sin ninguna, falla. Mientras graba, agent_look no sirve. Tarda más o menos lo que dura el video, y varias veces más en un equipo sin tarjeta gráfica. Devuelve `url`, `file`, `seconds` y `bytes`. No cambia el proyecto ni la cámara del usuario. Enseña lo que hay en el diseño: no demuestra que funcione.
+
+- `scenes` (lista de `tour` / `explode` / `build` / `cut` / `run`): En orden: tour = vuelta al conjunto, explode = despiece, build = montaje paso a paso, cut = corte, run = una simulación. Vacío = lo que el proyecto tenga
+- `runs` (lista de texto): Simulaciones para run, una por cada run de `scenes`; vacío = la última que corresponda al diseño
+- `title` (texto; por defecto `""`): Rótulo del principio; vacío = nombre del proyecto
+- `subtitle` (texto; por defecto `""`): Línea bajo el título; vacío = número de piezas
+- `captions` (sí/no; por defecto `true`): Rótulos: título, nombre de cada paso y velocidades
+- `shape` (`wide` / `tall` / `square`; por defecto `"wide"`): wide = pantalla, tall = móvil, square = cuadrado
+- `speed` (número; de 0.25 a 4; por defecto `1.0`): Ritmo de la vuelta, el despiece, el montaje y el corte
+- `run_speed` (número; de 0.01 a 20): Ritmo de las simulaciones: 0.2 = cinco veces más lento. null = el que dé para verlo
+- `see_through` (lista de texto): Piezas transparentes en el montaje y la simulación; null = las que tapan lo que se mueve, [] = ninguna
+- `hide` (lista de texto): Piezas que no salen en las simulaciones, como una carcasa
+
+`video({"do": "make"})`  
+`video({"do": "make", "scenes": ["tour", "build"], "shape": "tall"})`  
+`video({"do": "make", "scenes": ["run"], "runs": ["run_1a2b3c4d"], "run_speed": 0.3, "hide": ["p_1a2b3c4d"]})`

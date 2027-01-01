@@ -18,10 +18,18 @@ from pydantic import Field
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
 from ...core.models import Camera
+from ..assembly.explode import fit_distance, seen_box
 from .render import render
 
 if TYPE_CHECKING:
     from ...core.runtime import Runtime
+
+
+def filming() -> bool:
+    from ..video import filming  # Aquí dentro: el agente se carga antes que los demás
+
+    return filming()
+
 
 _pending: dict[str, threading.Event] = {}
 _arrival = threading.Lock()
@@ -65,40 +73,25 @@ def store_image(rt: Runtime, cid: str, raw: bytes) -> None:
             waiting.set()
 
 
-def _rotate(q: tuple[float, ...], v: np.ndarray) -> np.ndarray:
-    u, w = np.array(q[:3]), q[3]
-    return v + 2 * np.cross(u, np.cross(u, v) + w * v)
-
-
-def world_box(ctx: Context, parts: list[str]) -> tuple[np.ndarray, np.ndarray]:
+def world_box(ctx: Context, parts: list[str], explode: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
     chosen = [ctx.part(p) for p in parts] or [p for p in ctx.doc.parts.values() if p.visible]
     if not chosen:
         raise A3DError("nothing_visible", "No hay ninguna pieza visible que mirar.",
                        hint="Importa un STEP o muestra las piezas ocultas.")
-    points = []
-    for part in chosen:
-        g = ctx.doc.geometries[part.geometry]
-        corners = np.array([[x, y, z] for x in (g.bbox_min[0], g.bbox_max[0]) for y in (g.bbox_min[1], g.bbox_max[1])
-                            for z in (g.bbox_min[2], g.bbox_max[2])])
-        points.append(_rotate(part.pose.quat, corners) + np.array(part.pose.position))
-    p = np.vstack(points)
-    return p.min(axis=0), p.max(axis=0)
+    return seen_box(ctx.doc, chosen, explode)
 
 
-def frame(ctx: Context, view: str, parts: list[str], aspect: float) -> Camera:
-    lo, hi = world_box(ctx, parts)
-    center, radius = (lo + hi) / 2, max(float(np.linalg.norm(hi - lo)) / 2, 0.5)
-    fov = 35.0
-    half = math.radians(fov) / 2
-    distance = radius * 1.08 / math.sin(min(half, math.atan(math.tan(half) * aspect)))
-    direction = np.array(VIEWS[view], float)
-    eye = center + direction / np.linalg.norm(direction) * distance * (1 + 0.8 * ctx.session.explode)
+def frame(ctx: Context, view: str, parts: list[str], aspect: float, explode: float = 0.0) -> Camera:
+    """Cámara para ver unas piezas enteras. `explode`: lo despiezado que se van a ver; el servidor las dibuja siempre armadas."""
+    lo, hi = world_box(ctx, parts, explode)
+    center, fov, direction = (lo + hi) / 2, 35.0, np.array(VIEWS[view], float)
+    eye = center + direction / np.linalg.norm(direction) * fit_distance((lo, hi), direction, fov, aspect)
     return Camera(position=tuple(eye.tolist()), target=tuple(center.tolist()), fov=fov)
 
 
 def _misses(ctx: Context, cam: Camera) -> bool:
     """Si con esa cámara no se ve ninguna pieza, o todas quedan como un punto."""
-    lo, hi = world_box(ctx, [])
+    lo, hi = world_box(ctx, [], ctx.session.explode if ctx.app.hub.clients else 0)
     eye, center = np.array(cam.position, float), (lo + hi) / 2
     radius, away = float(np.linalg.norm(hi - lo)) / 2, float(np.linalg.norm(center - eye))
     if away <= radius:
@@ -129,8 +122,16 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
     (solo piezas en su pose guardada: sin cables, objetos ni manos de una escena, notas, mapas ni explosión). En ese caso `note` lo recuerda."""
     for pid in p.parts + p.highlight:
         ctx.part(pid)
+    if filming():
+        raise A3DError("video_busy", "La ventana está grabando un video: lo que enseña ahora no es el proyecto.", hint="Espera a que acabe con jobs.wait.")
     lost = p.camera is None and p.view == "current" and ctx.actor == "agent" and any(x.visible for x in ctx.doc.parts.values()) and _misses(ctx, ctx.session.camera)
-    camera = p.camera or (frame(ctx, "iso", [], p.width / p.height) if lost else None if p.view == "current" else frame(ctx, p.view, p.parts, p.width / p.height))
+
+    def aim(explode: float) -> Camera | None:
+        if p.camera or (p.view == "current" and not lost):
+            return p.camera
+        return frame(ctx, "iso" if lost else p.view, [] if lost else p.parts, p.width / p.height, explode)
+
+    camera = aim(ctx.session.explode)
     app = ctx.app
     cid = "cap_" + uuid.uuid4().hex[:10]
     path = image_path(app, cid)
@@ -145,7 +146,7 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
         finally:
             _pending.pop(cid, None)
     if source == "server":
-        cam = camera or ctx.session.camera
+        cam = aim(0) or ctx.session.camera
         if not ctx.doc.parts:
             raise A3DError("nothing_visible", "El proyecto está vacío.", hint="Importa un STEP con import.step.")
         pixels = render(ctx.doc, ctx.geometry, cam, p.width, p.height, set(p.highlight), ctx.session.section)
