@@ -103,6 +103,7 @@ def test_what_fails_says_how_much_and_when_and_leaves_the_run_to_be_seen(rt, run
     row = check(run=made, expect=[{"of": "value", "joint": jid, "min": 40, "when": "sometime"}, {"of": "value", "joint": jid, "max": 1, "when": "end"}])
     assert row["status"] == "fail" and row["value"] == 1 and "40 o más" in row["text"]
     assert row["expect"][0]["status"] == "fail" and row["expect"][0]["value"] == pytest.approx(30, abs=0.5) and 0.3 < row["expect"][0]["at"] < 0.7
+    assert row["at"] == row["expect"][0]["at"] and "crossed" not in row, "el instante al que lleva el botón de la pantalla"
     assert run("motion.get_result", run=row["run"])["stable"]
     other = again(rt, run, row["id"], force=True)
     titles = [header(v)[0]["title"] for k, v in rt.project.results.items() if k.startswith("motion/")]
@@ -131,6 +132,23 @@ def test_where_the_parts_are_now_does_not_matter_but_the_design_does(rt, run, ca
     assert state["status"] == "unknown" and state["before"] == "pass" and state["needs"] == "checks.run"
     now = again(rt, run, row["id"])
     assert now["status"] == "unknown" and "límites" in now["text"], "ya no se puede hacer ese movimiento"
+
+
+def test_parts_that_go_through_each_other_fail_even_if_the_conditions_hold(prensa):
+    """La cabeza del husillo de la prensa topa con el soporte a los 24 mm, y la junta deja pasar."""
+    doc, run = prensa.project.document, lambda name, **kw: prensa.bus.execute(name, kw)
+    base = next(p.id for p in doc.parts.values() if p.name == "Base")
+    joint = next(j.id for j in doc.joints.values() if j.name == "Avance de la mandíbula")
+    assert run("parts.reset_pose").ok
+    made = prensa.jobs.wait(run("motion.simulate", duration=2, draft=True, anchors=[base], targets=[{"joint": joint, "kind": "position", "value": -30}]).job.id, 150)
+    assert made.status == "done", made.error
+    got = run("checks.add", rule={"kind": "function", "run": made.result["run"], "expect": [{"of": "value", "joint": joint, "max": 1, "when": "always"}]})
+    assert got.ok, got.error
+    done = prensa.jobs.wait(run("checks.run").job.id, 240)
+    assert done.status == "done", done.error
+    row = next(r for r in done.result["checks"] if r["id"] == got.result["id"])
+    assert row["status"] == "fail" and "se atraviesan" in row["text"] and row["expect"][0]["status"] == "pass"
+    assert row["at"] == row["crossed"]["at"] > 0 and {row["crossed"]["a"], row["crossed"]["b"]} == set(row["parts"]) and row["run"]
 
 
 def test_changing_the_conditions_keeps_the_movement(rt, run, cart, check):

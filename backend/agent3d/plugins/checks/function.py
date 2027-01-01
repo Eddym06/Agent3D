@@ -195,7 +195,7 @@ def test(ctx: Context, doc: Document, rule: Function, title: str, tick: Tick) ->
     if crossed := summary["passed_through"]:
         x = crossed[0]
         text = f"«{x['names'][0]}» y «{x['names'][1]}» se atraviesan a los {say(x['first_s'])} s: en la realidad chocarían ahí."
-        out |= {"status": "fail", "text": " ".join([text, *(r["text"] for r in bad[:2])]), "parts": [x["a"], x["b"]]}
+        out |= {"status": "fail", "text": " ".join([text, *(r["text"] for r in bad[:2])]), "parts": [x["a"], x["b"]], "crossed": {"a": x["a"], "b": x["b"], "at": x["first_s"]}}
     elif bad:
         out |= {"status": "fail", "text": " ".join(r["text"] for r in bad[:3]) + (f" Y {len(bad) - 3} más." if len(bad) > 3 else ""), "parts": bad[0]["parts"]}
     elif blind := [r for r in rows if r["status"] == "unknown"]:
@@ -206,6 +206,7 @@ def test(ctx: Context, doc: Document, rule: Function, title: str, tick: Tick) ->
         out |= {"status": "pass", "text": ("Cumple la condición" if len(rows) == 1 else f"Cumple las {len(rows)} condiciones") + (f", {rule.repeat} veces seguidas" if rule.repeat > 1 else "") + ". Es una simulación de piezas rígidas."}
     if out["status"] == "fail":  # Para ver qué pasó
         out["run"] = keep(ctx, project, twin, p, title, built, rec, summary, instead=True)
+        out["at"] = min([r["at"] for r in bad] + [x["first_s"] for x in crossed])  # Lo primero que falla
     return out
 
 

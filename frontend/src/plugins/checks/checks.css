@@ -12,6 +12,13 @@
 .checks-more { display: grid; gap: 6px; padding: 0 6px 8px 30px; font-size: 12px; }
 .checks-more > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .checks-more .ui-btn:not([data-icon]) { background: var(--surface); }
+.checks-expect { display: grid; gap: 8px; margin: 2px 0 4px; padding: 0; list-style: none; }
+.checks-expect li { display: flex; align-items: flex-start; gap: 6px; }
+.checks-expect .checks-text strong { font-weight: 400; }
+.checks-expect li[data-status="fail"] .checks-text strong { font-weight: 600; }
+.checks-expect .checks-text > span { font-size: 11px; }
+.checks-expect b { font-weight: 500; white-space: nowrap; }
+.checks-expect li[data-status="fail"] b { color: var(--danger); }
 .checks-new { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .checks-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .checks-buttons { display: flex; justify-content: flex-end; gap: 6px; }

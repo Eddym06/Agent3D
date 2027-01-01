@@ -5,6 +5,7 @@ import type { Event } from "../../core/contract.gen";
 import { getScene, type Vec3 } from "../../core/scene";
 import { useStore } from "../../core/store";
 import { select } from "../viewer/state";
+import type { Result } from "./expect";
 
 export type Kind = "no_clash" | "clearance" | "wall" | "mass" | "size" | "strength" | "assembles" | "function";
 export type Rule = { kind: Kind } & Record<string, unknown>;
@@ -13,7 +14,8 @@ export interface Row {
   id: string; name: string; why: string; author: "human" | "agent"; rule: Rule; status: Status; text: string;
   value?: number | number[]; limit?: number | number[]; unit?: string; needs?: string; before?: Status; study?: string;
   parts?: string[]; point?: Vec3; joint?: string; at?: number; notes?: string[]; estimate?: boolean;
-  expect?: { status: Status; text: string }[]; run?: string;
+  /** De una prueba de función: lo medido en cada condición y, si falla, la simulación guardada; entonces `at` son segundos. */
+  expect?: Result[]; run?: string; crossed?: { a: string; b: string; at: number };
 }
 
 export type Outcome = Status | "skip";
@@ -84,6 +86,9 @@ export async function show(row: Row) {
   const cam = scene.camera(), way = cam.position!.map((v, i) => v - cam.target![i]!), length = Math.hypot(...way) || 1, p = row.point;
   void scene.flyTo({ target: p, position: p.map((v, i) => v + (way[i]! / length) * 140) as Vec3 });
 }
+
+/** Abre la simulación en el instante en que falla, parada. El servidor cambia al banco Mover. */
+export const watch = (row: Row) => run("motion.playback", { run: row.run, action: "seek", time: row.at });
 
 export const moveThere = (row: Row) => run("joints.set_value", { joint: row.joint, value: row.at });
 
