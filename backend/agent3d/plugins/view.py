@@ -12,6 +12,7 @@ from ..core.bus import Context, Params, command
 from ..core.errors import A3DError, NotFound
 from ..core.models import Camera, FaceRef, SectionPlane, Selection
 from .assembly.bounds import world_bounds
+from .assembly.explode import seen_box
 
 Environment = Literal["studio", "granite", "workshop", "blueprint", "night"]
 # Hacia dónde está la cámara, vista desde la pieza. X es la derecha, -Y el frente, Z arriba.
@@ -109,14 +110,15 @@ def look(ctx: Context, p: LookParams) -> dict[str, Any]:
     chosen = [ctx.part(i) for i in p.parts] or [x for x in ctx.doc.parts.values() if x.visible]
     if not chosen:
         raise A3DError("nothing_visible", "No hay ninguna pieza visible que encuadrar.", hint="Muéstralas con parts.show_all.")
-    low, high = (np.array(v) for v in world_bounds(ctx.geometry, chosen))
+    # Despiezado ocupa más que armado: se encuadra lo que se ve.
+    low, high = seen_box(ctx.doc, chosen, ctx.session.explode) if ctx.session.explode > 0 else (np.array(v) for v in world_bounds(ctx.geometry, chosen))
     cam = ctx.session.camera.model_copy(deep=True)
     center = (low + high) / 2
     radius = max(float(np.linalg.norm(high - low)) / 2, 0.5)
     direction = np.array(VIEWS[p.view], float) if p.view else np.array(cam.position) - np.array(cam.target)
     length = float(np.linalg.norm(direction))
     direction = direction / length if length > 1e-9 else np.array((0.0, -1.0, 0.0))
-    distance = radius * 1.12 / math.sin(math.radians(cam.fov) / 2) * (1 + 0.8 * ctx.session.explode)
+    distance = radius * 1.12 / math.sin(math.radians(cam.fov) / 2)
     cam.position, cam.target = tuple((center + direction * distance).tolist()), tuple(center.tolist())
     cam.up = (0.0, 0.0, 1.0)
     if p.projection:
