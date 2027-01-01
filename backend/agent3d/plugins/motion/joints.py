@@ -9,8 +9,9 @@ from pydantic import Field, field_validator
 
 from ...core.bus import Context, Params, command
 from ...core.errors import A3DError, NotFound
-from ...core.models import Coupling, Document, FaceRef, Joint, JointType, Limits, Motor, Vec3
+from ...core.models import Coupling, Document, FaceRef, Joint, JointType, Limits, Motor, Spring, Vec3
 from ...core.project import new_id
+from .clutch import clutches
 from .hardware import Link, idle_leaves, is_hardware, settle
 from .kinematics import DOFS, UNIT, WORLD, Mechanism, inverse, limits_of, matrix_pose, pose_matrix
 
@@ -46,6 +47,8 @@ def validate(doc: Document, j: Joint) -> list[str]:
         raise bad("joint_fixed", "Una unión fija no se mueve: no admite límites ni motor.", "Quítalos o cambia el tipo.")
     if j.type == "ball" and j.motor:
         raise bad("joint_motor", "Las rótulas no admiten motor.", "Usa una bisagra si el giro es en un solo eje.")
+    if j.spring and j.type in ("fixed", "ball"):
+        raise bad("joint_spring", "Un muelle necesita una junta que gire o avance en una dirección.", "Quítalo, o usa una bisagra o un deslizamiento.")
     notes = []
     for other in doc.joints.values():
         if other.id != j.id and {other.parent, other.child} == {j.parent, j.child}:
@@ -189,6 +192,7 @@ class CreateParams(Params):
     damping: float = Field(0.0, ge=0, description="N·m·s/rad en giros, N·s/m en avances")
     friction: float = Field(0.0, ge=0, description="N·m en giros, N en avances")
     motor: Motor | None = None
+    spring: Spring | None = Field(None, description="Muelle: gatillos, pinzas, retornos")
 
 
 @command("joints.create", "Crear junta", kind="edit", targets=lambda p: [x for x in (p.parent, p.child) if x], examples=[
@@ -229,7 +233,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
     j = Joint(id=new_id("j"), name=p.name or f"{TYPE_NAME[p.type]}: {child.name}", type=p.type, parent=p.parent, child=p.child,
               origin=tuple(float(x) for x in back[:3, :3] @ origin + back[:3, 3]), axis=to_home(axis),
               axis2=to_home(p.axis2) if p.axis2 else None, limits=p.limits, limits2=p.limits2,
-              damping=p.damping, friction=p.friction, motor=p.motor)
+              damping=p.damping, friction=p.friction, motor=p.motor, spring=p.spring)
     notes += validate(ctx.doc, j)
     ctx.doc.joints[j.id] = j
     refresh_values(ctx.doc)
@@ -280,15 +284,17 @@ class UpdateParams(Params):
     damping: float | None = Field(None, ge=0)
     friction: float | None = Field(None, ge=0)
     motor: Motor | None = Field(None, description="Envía null para quitarlo")
+    spring: Spring | None = Field(None, description="Envía null para quitarlo")
 
 
 @command("joints.update", "Editar junta", kind="edit", targets=lambda p: [x for x in (p.parent, p.child) if x], examples=[
     {"joint": "j_1a2b3c4d", "limits": {"lower": -90, "upper": 90}},
-    {"joint": "j_1a2b3c4d", "motor": {"kind": "velocity", "target": 360, "max_force": 2}}])
+    {"joint": "j_1a2b3c4d", "motor": {"kind": "velocity", "target": 360, "max_force": 2}},
+    {"joint": "j_1a2b3c4d", "spring": {"stiffness": 0.5, "rest": -8}}])
 def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
-    """Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `axis2` y `parent` aceptan null para quitarlos."""
+    """Cambia los campos enviados de una junta. `limits`, `limits2`, `motor`, `spring`, `axis2` y `parent` aceptan null para quitarlos."""
     j = get_joint(ctx.doc, p.joint)
-    clearable = {"parent", "axis2", "limits", "limits2", "motor"}
+    clearable = {"parent", "axis2", "limits", "limits2", "motor", "spring"}
     data = j.model_dump()
     if p.face:
         origin, axis = _from_face(ctx, p.face)
@@ -307,13 +313,15 @@ def update(ctx: Context, p: UpdateParams) -> dict[str, Any]:
     if p.type and p.type != j.type:
         # Lo que no tiene sentido en el tipo nuevo se quita en vez de dar error.
         if p.type == "fixed":
-            data["limits"] = data["motor"] = None
+            data["limits"] = data["motor"] = data["spring"] = None
         if p.type == "ball":
-            data["motor"] = None
+            data["motor"] = data["spring"] = None
         if p.type not in ("cylindrical", "pin_slot", "planar"):
             data["limits2"] = None
         if (DOFS[p.type][:1] != DOFS[j.type][:1]) and "limits" not in p.model_fields_set:
             data["limits"] = None  # grados y mm no son intercambiables
+        if (DOFS[p.type][:1] != DOFS[j.type][:1]) and "spring" not in p.model_fields_set:
+            data["spring"] = None
     new = Joint.model_validate(data)
     ctx.doc.joints[j.id] = new
     notes = validate(ctx.doc, new)
@@ -435,7 +443,7 @@ def fix_hardware(ctx: Context, p: HardwareParams) -> dict[str, Any]:
         for x in before.bodies[before.body_of[loose]]:  # Lo que giró de más vuelve a su sitio
             if x in hardware:
                 doc.parts[x].pose = matrix_pose(move @ pose_matrix(doc.parts[x].home))
-        j.type, j.axis2, j.value, j.damping, j.friction = "fixed", None, 0.0, 0.0, 0.0
+        j.type, j.axis2, j.value, j.damping, j.friction, j.spring = "fixed", None, 0.0, 0.0, 0.0, None
     refresh_values(doc)
     total = sum(g.volume for g in (doc.geometries[x.geometry] for x in doc.parts.values()))
     doubtful = [x for x in dict.fromkeys(idle_leaves(links, found)) if x not in hardware and doc.geometries[doc.parts[x].geometry].volume < 0.01 * total]
@@ -458,6 +466,7 @@ def list_(ctx: Context) -> dict[str, Any]:
         "joints": [r for r in rows if r not in short],
         **({"fixed": [{k: r[k] for k in ("id", "name", "parent", "child")} for r in short]} if short else {}),
         **({"couplings": [c.model_dump() for c in ctx.doc.couplings.values()]} if ctx.doc.couplings else {}),
+        **({"clutches": [*held.values()]} if (held := clutches(ctx.doc)) else {}),
         "rigid_groups": [ids for ids in mech.bodies if len(ids) > 1],
         "loose_parts": [pid for pid in ctx.doc.parts if pid not in used],
         "grounded": any(j.parent is None for j in ctx.doc.joints.values()),

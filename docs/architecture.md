@@ -32,6 +32,9 @@
 - **Memoria:** un cálculo grande va dentro de `with memory.room(gb, kind="nombre"):` (`core/memory.py`). La primera vez vale tu cálculo; después, lo que midió ese
   trabajo de verdad. Lo guardado que se puede volver a calcular se apunta en `memory.cleaners` para soltarlo cuando falte sitio.
 - **Lo ya hecho:** `runtime.shelf` guarda en disco lo que cuesta, por el resumen de sus datos. Si la misma entrada pasa a dar otro resultado, cambia el nombre de la clave.
+- **Lo ya calculado:** `remember.recall(tipo, clave, hacer)` (`core/remember.py`) hace lo mismo con choques, holguras, recorridos, mallas de cálculo y resistencia. En la clave va
+  **todo** lo que cambia el resultado, con sus valores exactos; una forma, con `remember.mark`, porque su id sale de áreas redondeadas. Lo que solo es para leer (nombres, si las une
+  una junta) se pone después. Si cambia cualquier archivo de `core` o `plugins`, lo guardado deja de valer.
 - **A la vez:** OpenCascade no suelta a Python mientras calcula, así que en hilos no gana: va en otros procesos con `builders.errands` (`plugins/forge/builders.py`).
   NumPy sí gana con hilos. `scipy.optimize.linprog` no los aguanta: se queda dando vueltas.
 - **Una copia del proyecto para probar:** `ready(app).take(nombre)` y `.give(banco)` (`plugins/team/bench.py`); si queda un trabajo a medias, ciérralo.

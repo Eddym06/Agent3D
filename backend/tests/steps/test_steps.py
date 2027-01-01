@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ from agent3d.core.runtime import REPO
 from agent3d.plugins.steps.bom import safe, stem
 from agent3d.plugins.steps.trajectory import pose_at
 
+SAMPLE = Path(__file__).parents[1] / "data" / "prensa" / "prensa.a3d"
 PARITY = REPO / "frontend" / "src" / "plugins" / "steps" / "parity.json"
 
 
@@ -205,7 +207,7 @@ def test_screw_motion(rt, prensa):
 
 @pytest.mark.parametrize("sample", ["prensa", "biela"])
 def test_parity_with_the_interface(rt, run, sample):
-    run("project.open", path=str(REPO / "examples" / sample / f"{sample}.a3d"))
+    run("project.open", path=str(SAMPLE if sample == "prensa" else REPO / "examples" / sample / f"{sample}.a3d"))
     doc = rt.project.document
     doc.steps[0].path = [Pose(position=(0, 0, 80)), Pose(position=(30, 0, 20), quat=(0, 0.6, 0, 0.8)), Pose()]
     cases = []
@@ -261,3 +263,22 @@ def test_what_only_goes_in_together_is_built_on_the_table(rt, work, add):
     assert not out["stuck"] and sorted(x for s in steps.values() for x in s.parts) == ["base", "bolt", "rim", "tire"]
     assert {"rim", "tire"} <= set(group.parts) and "en este orden" in group.description and "estirando" in group.description
     assert not work("steps.verify")["colliding"]
+
+
+def test_a_snap_ring_is_closed_with_pliers_as_far_as_it_gives(run, work, add):
+    """Rígido no entra en su ranura. Cerrado sí, si el corte y el acero lo admiten; con el corte pequeño, no."""
+    bore = Cylinder(30, 20) - Cylinder(22, 30) - Pos(0, 0, 0) * (Cylinder(23.6, 1.4) - Cylinder(20, 1.4))
+    add("p_case", bore, name="Carcasa", material="aluminum")
+    ring = Cylinder(23.5, 1.2) - Cylinder(21.6, 2)
+    add("p_ring", ring - Pos(22, 0, 0) * Box(8, 13, 4), name="Anillo elástico", material="steel_hard")
+    run("steps.create", title="Carcasa", parts=["p_case"], path=[{"position": [0, 0, 50]}])
+    step = run("steps.create", title="Anillo", parts=["p_ring"], action="snap", path=[{"position": [0, 0, 40]}])["step"]
+    out = work("steps.verify")
+    assert out["ok"] == 2, out["colliding"]
+    (bent,) = out["elastic_rings"]
+    assert -1.7 < bent["radius_change_mm"] < -1.0 and bent["stress_MPa"] <= bent["yield_MPa"] == 650
+    run("steps.update", step=step, action="insert")
+    assert work("steps.verify")["colliding"]
+    add("p_ring", ring - Pos(22, 0, 0) * Box(8, 4, 4), name="Anillo elástico", material="steel_hard")
+    run("steps.update", step=step, action="snap")
+    assert work("steps.verify")["colliding"]

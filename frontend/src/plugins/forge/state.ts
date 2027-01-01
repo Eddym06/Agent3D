@@ -130,13 +130,13 @@ const arrived = (part: string, was: unknown) => new Promise<void>((done) => {
   const look = () => (getScene()?.partObject(part) !== was || performance.now() > end ? done() : setTimeout(look, 16));
   look();
 });
-/** Al soltar. Si la última medida no se puede, se queda la última que sí. */
-export async function settle() {
+/** Al soltar. Si la última medida no se puede, se queda la última que sí. `tie`: se soltó sobre una cara; si esa no vale, no se engancha a otra por la que se pasó. */
+export async function settle(tie = false) {
   while (busy) await busy;
   const { design, moving, bending, error, saving } = useForge.getState();
   if (!design || saving) return;
   if (bending) {
-    if (!goodRoute || !Object.keys(goodRoute).length) return rest(error);
+    if (!goodRoute || !Object.keys(goodRoute).length || (tie && error)) return rest(error);
     await change(goodRoute, error && { message: error.message, hint: [error.hint, t("forge.keptRoute")].filter(Boolean).join(" ") });
     return;
   }

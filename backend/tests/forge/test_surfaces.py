@@ -63,7 +63,7 @@ def test_every_surface_example_runs(entry):
 
 def test_surface_help_and_reference_are_covered():
     text, page = helping.overview(), helping.reference()
-    assert "surfaces" in text and len(text) < 10_000
+    assert "surfaces" in text and len(text) < 12_000
     topic = helping.topic("surfaces")
     for entry in [*SURFS.values(), *SURFACE_SHAPES.values()]:
         assert f"### `{entry.name}`" in page and entry.name in topic

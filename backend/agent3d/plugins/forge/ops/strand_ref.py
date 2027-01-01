@@ -10,6 +10,7 @@ import numpy as np
 
 from ...retouch import solid
 from .. import bind as b
+from ..engine import frame
 from ..evaluate import Scope, Wrong
 from ..routes import SIDES, Knot, Rail, Wheel
 
@@ -61,19 +62,31 @@ def _axis(got: Found) -> tuple[np.ndarray, np.ndarray, float, float, float]:
 ROUND = ("CYLINDER", "CONE", "TORUS", "SPHERE")
 
 
-def knot(got: Found, first: bool, last: bool) -> Knot:
+def flat(got: Found) -> tuple[np.ndarray, np.ndarray]:
+    """El centro y la normal de una cara plana, aunque otro paso la haya partido en trozos del mismo plano."""
+    n = solid._u(np.array(tuple(got.faces[0].normal_at()), float))
+    p = np.array(tuple(got.faces[0].position_at(0.5, 0.5)), float)
+    if any(float(np.array(tuple(f.normal_at())) @ n) < 1 - 1e-6 or abs(float((np.array(tuple(f.position_at(0.5, 0.5))) - p) @ n)) > 1e-3 for f in got.faces[1:]):
+        raise Wrong(f"«{got.text}» son varias caras en planos distintos.", "Elige una con un paso «cara = face near [x, y, z] mm» en su pieza, y usa ese nombre.")
+    c = np.array(got.center)
+    return c - n * float((c - p) @ n), n
+
+
+def knot(got: Found, first: bool, last: bool, at: tuple[float, float] | None = None) -> Knot:
+    if at is not None and (got.whole or {f.geom_type.name for f in got.faces} != {"PLANE"}):
+        raise Wrong(f"«{got.text}» no es una cara plana.", "spot señala un punto de una cara plana, como caja.tapa.top. A un agujero se va por su nombre, sin spot.")
     if got.whole:
         spots = np.concatenate([_spots(f) for f in got.faces])
         return Knot(_go(got.matrix, (spots.min(axis=0) + spots.max(axis=0)) / 2))
     kinds = {f.geom_type.name for f in got.faces}
     if kinds == {"PLANE"}:
-        n = solid._u(np.array(tuple(got.faces[0].normal_at()), float))
-        p = np.array(tuple(got.faces[0].position_at(0.5, 0.5)), float)
-        if any(float(np.array(tuple(f.normal_at())) @ n) < 1 - 1e-6 or abs(float((np.array(tuple(f.position_at(0.5, 0.5))) - p) @ n)) > 1e-3 for f in got.faces[1:]):
-            raise Wrong(f"«{got.text}» son varias caras en planos distintos.", "Elige una con un paso «cara = face near [x, y, z] mm» en su pieza, y usa ese nombre.")
-        c = np.array(got.center)
+        c, n = flat(got)
+        if at is not None:
+            c = (frame(c, n, np.eye(3), 0) @ [*at, 0, 1])[:3]
+            if min(f.distance_to(tuple(c)) for f in got.faces) > 1e-3:
+                raise Wrong(f"el punto [{at[0]:.4g}, {at[1]:.4g}] mm cae fuera de «{got.text}».", "Las dos medidas salen del centro de la cara; tiene que caer sobre ella, no en un agujero.")
         way = got.matrix[:3, :3] @ n
-        return Knot(_go(got.matrix, c - n * float((c - p) @ n)), -way if last and not first else way)
+        return Knot(_go(got.matrix, c), -way if last and not first else way)
     if kinds <= {"CYLINDER", "CONE"}:
         at, way, low, high, _ = _axis(got)
         return Knot(_go(got.matrix, at + way * low), got.matrix[:3, :3] @ way, _go(got.matrix, at + way * high))
@@ -92,7 +105,7 @@ def settle(items: tuple[Any, ...], find: Callable[[Any], Found], back: np.ndarra
                 raise Wrong(f"«{x.text}» no es una cara de una pieza larga.", "along sigue a una pieza hecha con strand: along(correa.banda.over), under, edge o side.")
             out.append(Along(got.rail.moved(back @ got.matrix), face, x.shift, x.back))
         elif isinstance(x, b.Ask):
-            k = knot(find(x.node), first, last)
+            k = knot(find(x.node), first, last, x.at)
             out.append(Knot(_go(back, k.at), None if k.way is None else back[:3, :3] @ k.way, None if k.to is None else _go(back, k.to)))
         elif isinstance(x, b.Round):
             if x.node is None:

@@ -1,4 +1,4 @@
-"""Cuánto esfuerzo pide cada junta para sostener lo que cuelga de ella: peso de las piezas y cargas, quieto. No es una simulación."""
+"""Cuánto esfuerzo pide cada junta para sostener lo que cuelga de ella: peso de las piezas, cargas y muelles, quieto. No es una simulación."""
 
 from __future__ import annotations
 
@@ -92,6 +92,8 @@ class _Statics:
             weight = np.array([0.0, 0.0, -m * G])
             load = float(np.cross((s - m * origin) / 1000, [0.0, 0.0, -G]) @ axis) if DOFS[j.type][0] == "r" else float(weight @ axis)
             own[j.id] = load if e.flip else -load
+            if j.spring:  # Para estar quieta hay que vencer también a su muelle
+                own[j.id] += j.spring.stiffness * (q[j.id][0] - j.spring.rest)
         unit = lambda k: math.pi / 180 if DOFS[self.doc.joints[k].type][0] == "r" else 1e-3  # noqa: E731
         return {k: v + sum(own[o] * r * unit(o) / unit(k) for o, r in chain(self.doc, k).items() if o in own) for k, v in own.items()}
 
@@ -123,7 +125,7 @@ class _Statics:
 
 @command("joints.hold", "Esfuerzo para sostenerse", examples=[{}, {"loads": [{"part": "p_dedo", "mass": 0.1}]}])
 def hold(ctx: Context, p: HoldParams) -> dict[str, Any]:
-    """Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales y las cargas de
+    """Par (N·m) o fuerza (N) que pide cada junta para sostener quieto lo que cuelga de ella, con las masas reales, sus muelles y las cargas de
     `loads`. Sirve para elegir motores sin simular. `now` es la postura actual; `worst`, la peor entre los topes, y
     `worst_at`, cuál. `margin`: cuántas veces le sobra al motor ahí. No cuenta aceleraciones ni rozamiento."""
     if not ctx.doc.parts:
@@ -187,4 +189,4 @@ def hold(ctx: Context, p: HoldParams) -> dict[str, Any]:
         roots = [s.doc.parts[s.mech.bodies[b][0]].name for b in s.mech.roots.values() if s.mech.bodies[b]]
         s.notes.append(f"Nada está sujeto al suelo: se supone fija la pieza de base ({', '.join(roots[:3])}).")
     return {"joints": rows, "total_mass_kg": r(sum(s.mass.values())), "positions": SAMPLES if p.worst and names else 1,
-            "notes": [*s.notes, "Solo pesos en reposo: sin aceleración ni rozamiento. La peor postura se busca por muestreo."]}
+            "notes": [*s.notes, "Solo pesos y muelles en reposo: sin aceleración ni rozamiento. La peor postura se busca por muestreo."]}

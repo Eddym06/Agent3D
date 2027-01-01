@@ -1,0 +1,484 @@
+{
+ "name": "Prensa de banco",
+ "parts": [
+  {
+   "match": "Base",
+   "material": "cast_iron"
+  },
+  {
+   "match": "Mandíbula fija",
+   "material": "cast_iron"
+  },
+  {
+   "match": "Soporte del husillo",
+   "material": "cast_iron"
+  },
+  {
+   "match": "Placa de agarre fija",
+   "material": "steel_hard"
+  },
+  {
+   "match": "Tornillo M6×44 (1)",
+   "material": "stainless"
+  },
+  {
+   "match": "Tornillo M6×44 (2)",
+   "material": "stainless"
+  },
+  {
+   "match": "Tornillo M6×44 (3)",
+   "material": "stainless"
+  },
+  {
+   "match": "Tornillo M6×44 (4)",
+   "material": "stainless"
+  },
+  {
+   "match": "Mandíbula móvil",
+   "material": "cast_iron"
+  },
+  {
+   "match": "Placa de agarre móvil",
+   "material": "steel_hard"
+  },
+  {
+   "match": "Husillo",
+   "material": "steel"
+  },
+  {
+   "match": "Palanca",
+   "material": "stainless"
+  },
+  {
+   "match": "Pomo derecho",
+   "material": "brass"
+  },
+  {
+   "match": "Pomo izquierdo",
+   "material": "brass"
+  }
+ ],
+ "joints": [
+  {
+   "name": "Avance de la mandíbula",
+   "type": "slider",
+   "parent": "Base",
+   "child": "Mandíbula móvil",
+   "origin": [
+    15.0,
+    0.0,
+    24.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "limits": {
+    "lower": -32.0,
+    "upper": 30.0
+   },
+   "damping": 40.0,
+   "friction": 4.0
+  },
+  {
+   "name": "Giro del husillo",
+   "type": "revolute",
+   "parent": "Mandíbula móvil",
+   "child": "Husillo",
+   "origin": [
+    22.0,
+    0.0,
+    36.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "damping": 0.002,
+   "friction": 0.01,
+   "motor": {
+    "kind": "velocity",
+    "target": 180.0,
+    "max_force": 2.0,
+    "enabled": false
+   }
+  },
+  {
+   "name": "Mandíbula fija a base",
+   "type": "fixed",
+   "parent": "Base",
+   "child": "Mandíbula fija",
+   "origin": [
+    -58.0,
+    0.0,
+    14.0
+   ]
+  },
+  {
+   "name": "Soporte a base",
+   "type": "fixed",
+   "parent": "Base",
+   "child": "Soporte del husillo",
+   "origin": [
+    69.0,
+    0.0,
+    14.0
+   ]
+  },
+  {
+   "name": "Placa fija",
+   "type": "fixed",
+   "parent": "Mandíbula fija",
+   "child": "Placa de agarre fija",
+   "origin": [
+    -44.0,
+    0.0,
+    40.0
+   ]
+  },
+  {
+   "name": "Placa móvil",
+   "type": "fixed",
+   "parent": "Mandíbula móvil",
+   "child": "Placa de agarre móvil",
+   "origin": [
+    0.0,
+    0.0,
+    40.0
+   ]
+  },
+  {
+   "name": "Tornillo 1",
+   "type": "fixed",
+   "parent": "Base",
+   "child": "Tornillo M6×44 (1)",
+   "origin": [
+    -63.0,
+    22.0,
+    14.0
+   ]
+  },
+  {
+   "name": "Tornillo 2",
+   "type": "fixed",
+   "parent": "Base",
+   "child": "Tornillo M6×44 (2)",
+   "origin": [
+    -63.0,
+    -22.0,
+    14.0
+   ]
+  },
+  {
+   "name": "Tornillo 3",
+   "type": "fixed",
+   "parent": "Base",
+   "child": "Tornillo M6×44 (3)",
+   "origin": [
+    69.0,
+    18.0,
+    14.0
+   ]
+  },
+  {
+   "name": "Tornillo 4",
+   "type": "fixed",
+   "parent": "Base",
+   "child": "Tornillo M6×44 (4)",
+   "origin": [
+    69.0,
+    -18.0,
+    14.0
+   ]
+  },
+  {
+   "name": "Palanca",
+   "type": "fixed",
+   "parent": "Husillo",
+   "child": "Palanca",
+   "origin": [
+    107.0,
+    0.0,
+    36.0
+   ]
+  },
+  {
+   "name": "Pomo derecho",
+   "type": "fixed",
+   "parent": "Palanca",
+   "child": "Pomo derecho",
+   "origin": [
+    107.0,
+    40.0,
+    36.0
+   ]
+  },
+  {
+   "name": "Pomo izquierdo",
+   "type": "fixed",
+   "parent": "Palanca",
+   "child": "Pomo izquierdo",
+   "origin": [
+    107.0,
+    -40.0,
+    36.0
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "title": "Coloca la base",
+   "description": "Apóyala sobre una superficie plana, con la guía hacia arriba.",
+   "parts": [
+    "Base"
+   ],
+   "path": [
+    {
+     "position": [
+      0.0,
+      0.0,
+      80.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "grip"
+  },
+  {
+   "title": "Monta la mandíbula fija",
+   "description": "Alinea sus dos agujeros con los de la base.",
+   "parts": [
+    "Mandíbula fija"
+   ],
+   "path": [
+    {
+     "position": [
+      0.0,
+      0.0,
+      90.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "grip"
+  },
+  {
+   "title": "Atornilla la mandíbula fija",
+   "description": "Dos tornillos M6. Aprieta de forma alterna.",
+   "parts": [
+    "Tornillo M6×44 (1)",
+    "Tornillo M6×44 (2)"
+   ],
+   "action": "screw",
+   "path": [
+    {
+     "position": [
+      0.0,
+      0.0,
+      70.0
+     ]
+    },
+    {}
+   ],
+   "turns": 8.0,
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "tool": "Llave Allen de 5 mm",
+   "gesture": "twist",
+   "duration": 2.4
+  },
+  {
+   "title": "Fija la placa de agarre",
+   "description": "Las ranuras quedan hacia la zona de trabajo.",
+   "parts": [
+    "Placa de agarre fija"
+   ],
+   "action": "glue",
+   "path": [
+    {
+     "position": [
+      30.0,
+      0.0,
+      0.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "pinch"
+  },
+  {
+   "title": "Desliza la mandíbula móvil",
+   "description": "Entra por arriba, encajada en la guía.",
+   "parts": [
+    "Mandíbula móvil"
+   ],
+   "action": "insert",
+   "path": [
+    {
+     "position": [
+      0.0,
+      0.0,
+      90.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "grip"
+  },
+  {
+   "title": "Fija la placa móvil",
+   "description": "Ranuras enfrentadas a las de la placa fija.",
+   "parts": [
+    "Placa de agarre móvil"
+   ],
+   "action": "glue",
+   "path": [
+    {
+     "position": [
+      -28.0,
+      0.0,
+      0.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "pinch"
+  },
+  {
+   "title": "Monta el soporte del husillo",
+   "description": "Queda en el extremo de la guía.",
+   "parts": [
+    "Soporte del husillo"
+   ],
+   "path": [
+    {
+     "position": [
+      0.0,
+      0.0,
+      90.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "grip"
+  },
+  {
+   "title": "Atornilla el soporte",
+   "description": "Dos tornillos M6 iguales a los anteriores.",
+   "parts": [
+    "Tornillo M6×44 (3)",
+    "Tornillo M6×44 (4)"
+   ],
+   "action": "screw",
+   "path": [
+    {
+     "position": [
+      0.0,
+      0.0,
+      70.0
+     ]
+    },
+    {}
+   ],
+   "turns": 8.0,
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "tool": "Llave Allen de 5 mm",
+   "gesture": "twist",
+   "duration": 2.4
+  },
+  {
+   "title": "Enrosca el husillo",
+   "description": "Atraviesa el soporte y entra en la mandíbula móvil.",
+   "parts": [
+    "Husillo"
+   ],
+   "action": "screw",
+   "path": [
+    {
+     "position": [
+      110.0,
+      0.0,
+      0.0
+     ]
+    },
+    {}
+   ],
+   "turns": 10.0,
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "gesture": "twist",
+   "duration": 2.8
+  },
+  {
+   "title": "Pasa la palanca",
+   "description": "Céntrala en la cabeza del husillo.",
+   "parts": [
+    "Palanca"
+   ],
+   "action": "insert",
+   "path": [
+    {
+     "position": [
+      0.0,
+      100.0,
+      0.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "pinch"
+  },
+  {
+   "title": "Coloca los pomos",
+   "description": "Uno en cada extremo, a presión.",
+   "parts": [
+    "Pomo derecho"
+   ],
+   "action": "press",
+   "path": [
+    {
+     "position": [
+      0.0,
+      40.0,
+      0.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "press"
+  },
+  {
+   "title": "Coloca el segundo pomo",
+   "description": "Sujeta la palanca mientras presionas.",
+   "parts": [
+    "Pomo izquierdo"
+   ],
+   "action": "press",
+   "path": [
+    {
+     "position": [
+      0.0,
+      -40.0,
+      0.0
+     ]
+    },
+    {}
+   ],
+   "gesture": "press"
+  }
+ ],
+ "format": "agent3d.input",
+ "version": 1
+}

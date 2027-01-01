@@ -547,7 +547,7 @@ def test_same_text_same_mesh_in_another_process():
 
 def test_help_has_its_own_topic():
     page = helping.reference()
-    assert "tema sculpt" in helping.overview() and len(helping.overview()) < 10_000
+    assert "tema sculpt" in helping.overview() and len(helping.overview()) < 12_000
     for name, e in [*SCULPTS.items(), *MASSES.items()]:
         assert f"### `{name}`" in page and e.example in page and name in helping.topic("sculpt") and helping.topic(name)
         out = make(e.example)

@@ -3,29 +3,18 @@ import { BoxGeometry, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mes
 import { run } from "../../core/api";
 import { getScene, type SceneApi, withScene } from "../../core/scene";
 import { useStore } from "../../core/store";
+import { themedHex, useSettledTheme } from "../motion/theme";
 import { Machine } from "./Machine";
 import { useSim } from "./sim";
 import { included, type Layout, usePrint } from "./state";
 import { toolpathMesh } from "./toolpath";
 
-const themed = (name: string) => {
-  const c = document.createElement("canvas").getContext("2d")!;
-  const probe = document.createElement("i");
-  probe.style.color = `var(${name})`;
-  document.body.append(probe);
-  c.fillStyle = getComputedStyle(probe).color;
-  probe.remove();
-  c.fillRect(0, 0, 1, 1);
-  const [r, g, b] = c.getImageData(0, 0, 1, 1).data;
-  return (r! << 16) | (g! << 8) | b!;
-};
-
 /** Cama de impresión: base, cuadrícula de 10 mm y el volumen útil. */
 function bedLayer(scene: SceneApi, [w, d, h]: number[]): () => void {
   const group = new Group();
-  const base = new Mesh(new PlaneGeometry(w, d), new MeshBasicMaterial({ color: themed("--surface-2"), toneMapped: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+  const base = new Mesh(new PlaneGeometry(w, d), new MeshBasicMaterial({ color: themedHex("--surface-2"), toneMapped: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
   base.position.z = -0.02;
-  const box = new LineSegments(new EdgesGeometry(new BoxGeometry(w, d, h)), new LineBasicMaterial({ color: themed("--border-strong"), toneMapped: false, transparent: true, opacity: 0.6 }));
+  const box = new LineSegments(new EdgesGeometry(new BoxGeometry(w, d, h)), new LineBasicMaterial({ color: themedHex("--border-strong"), toneMapped: false, transparent: true, opacity: 0.6 }));
   box.position.z = h! / 2;
   group.add(base, box);
   const off = scene.addLayer("print.bed", group);
@@ -36,7 +25,7 @@ function bedLayer(scene: SceneApi, [w, d, h]: number[]): () => void {
 export function Plate() {
   const parts = useStore((s) => s.document?.parts);
   const ext = useStore((s) => s.document?.ext?.print);
-  const theme = useStore((s) => s.ui.theme);
+  const theme = useSettledTheme();
   const { bed, path, layout, slice } = usePrint();
   const size = slice?.bed ?? bed, machine = useSim((s) => s.motion !== null);
 
@@ -49,7 +38,8 @@ export function Plate() {
   }, [parts, ext, bed]);
 
   useEffect(() => withScene((scene) => {
-    for (const id of scene.partIds()) {
+    // Las del documento, no las del visor: al abrir pueden no haber llegado todavía, y saldrían sin colocar.
+    for (const id of Object.keys(parts ?? {})) {
       const pose = path ? undefined : layout?.poses[id];
       scene.setTransientVisibility(id, pose ? null : "hidden");
       if (pose) scene.setTransientPose(id, pose);

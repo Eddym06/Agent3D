@@ -49,7 +49,7 @@ function Chosen({ r, i, send }: { r: Route; i: number; send: (c: Omit<RouteChang
 }
 
 export function RouteCard({ d }: { d: Design }) {
-  const { step, point, live, bending, saving } = useForge(), [more, setMore] = useState(false), parts = useStore((s) => s.document?.parts), id = useId();
+  const { step, point, live, bending, saving, error } = useForge(), [more, setMore] = useState(false), parts = useStore((s) => s.document?.parts), id = useId();
   const chosen = useStore((s) => !!s.session?.selection.parts.includes(d.part) || !!s.session?.selection.faces.some((f) => f.part === d.part));
   const inSet = useStore((s) => { const each = designsOf(s.document?.ext), mine = each[d.part]?.set; return !!mine && Object.entries(each).some(([id, x]) => id !== d.part && x.set === mine); });
   const r = d.routes.find((x) => x.step === step) ?? d.routes[0]!, now = (bending && live?.routes?.find((x) => x.step === r.step)) || r, all = more || (r.kind !== "profile" && REST.includes(r.kind)), free = movable(r);
@@ -78,7 +78,7 @@ export function RouteCard({ d }: { d: Design }) {
     </>}
     <dl className="forge-facts" aria-live="polite"><div><dt>{t("forge.realLength")}</dt><dd className="mono">{num(now.length_mm ?? 0, 1)} mm</dd></div>
       <div><dt>{t("forge.tightest")}</dt><dd className="mono">{now.min_radius_mm ? `${num(now.min_radius_mm, 1)} mm` : t("forge.straight")}</dd></div></dl>
-    {free && point !== null && r.points[point] && <Chosen r={r} i={point} send={send} />}
+    {free && point !== null && now.points[point] && (!bending || (now !== r && !error)) && <Chosen r={now} i={point} send={send} />}
     {tied.length > 0 && <MenuButton icon={LinkBreak} items={tied.map(({ p, i }) => ({ label: t("forge.loosenFrom", { name: [(p.part && parts?.[p.part]?.name) || p.piece, p.where].filter(Boolean).join(" · ") }), run: () => send({ points: kept(r).map((s, k) => (k === i ? { at: p.loose! } : s)) }) }))}>{t("forge.loosen")}</MenuButton>}
     <p className="muted forge-note">{r.locked === "along" ? t("forge.lockedAlong") : r.locked === "around" ? t("forge.lockedAround") : r.locked === "formula" ? t("forge.lockedFormula") : r.hang ? t("forge.hangs") : !chosen ? t("forge.selectIt") : `${t("forge.howTo")}${inSet && !r.closed ? ` ${t("forge.howToTie")}` : ""}`}</p>
   </section>;

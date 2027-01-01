@@ -165,6 +165,12 @@ class Motor(Model):
     enabled: bool = True
 
 
+# Un muelle en la junta: empuja hacia `rest` con tanta más fuerza cuanto más lejos está. Va aquí y no dentro: dentro, la IA lo recibiría dos veces.
+class Spring(Model):
+    stiffness: float = Field(gt=0, description="N·m por grado en giros, N/mm en avances")
+    rest: float = Field(0.0, description="Posición de la junta donde no empuja, grados o mm. Si queda fuera de los topes, el muelle va precargado: a 5 mm del tope con 2 N/mm, ya empuja con 10 N")
+
+
 class Joint(Model):
     id: str
     name: str
@@ -179,6 +185,7 @@ class Joint(Model):
     damping: float = Field(0.0, ge=0, description="N·m·s/rad en giros, N·s/m en deslizamientos")
     friction: float = Field(0.0, ge=0, description="N·m en giros, N en deslizamientos")
     motor: Motor | None = None
+    spring: Spring | None = Field(None, description="Muelle que la devuelve a su sitio. En cylindrical, pin_slot y planar, del primer grado de libertad")
     value: float = Field(0.0, description="Posición actual (grados o mm)")
 
     @field_validator("axis", "axis2")
@@ -414,6 +421,7 @@ class InputJoint(Model):
     damping: float = 0.0
     friction: float = 0.0
     motor: Motor | None = None
+    spring: Spring | None = None
 
 
 class InputStep(Model):

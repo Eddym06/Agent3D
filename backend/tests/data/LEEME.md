@@ -1,0 +1,1 @@
+`prensa/`: la prensa de ejemplo tal como era hasta el 1-1-2027, con dos defectos que las pruebas buscan a propósito: el husillo choca con su soporte 8 mm antes de cerrar y la palanca baja de la mesa. La de `examples/prensa` ya no los tiene. No la regeneres.

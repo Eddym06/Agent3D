@@ -3,7 +3,9 @@
   border: 1px solid var(--border); border-radius: 17px; background: var(--surface); overflow: hidden; transition: border-color var(--dur-panel);
 }
 /* En la vista avanzada los bancos ocupan el centro de la barra: la isla baja un escalón y la del equipo, otro. */
+/* `--view-top`: desde dónde empiezan los avisos del centro del visor, para no quedar debajo. */
 .phone-island[data-advanced] { top: 58px; box-shadow: var(--shadow-float); }
+:root:has(.phone-island[data-advanced]) { --view-top: 52px; }
 .team-island[data-advanced] { top: 100px; }
 .phone-island[data-open] { border-radius: var(--r-lg); box-shadow: var(--shadow-float); }
 .phone-pill { display: flex; align-items: center; justify-content: center; height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text); white-space: nowrap; cursor: pointer; transition: background var(--dur-tap); }
@@ -41,6 +43,7 @@
 @keyframes phone-in { from { opacity: 0; } }
 @media (max-width: 860px) {
   .phone-island { top: 96px; box-shadow: var(--shadow-float); }
+  :root:has(.phone-island) { --view-top: 52px; }
   .team-island, .team-island[data-advanced] { top: 138px; }
 }
 @media (max-width: 600px) { .phone-body { grid-template-columns: minmax(0, 1fr); width: 300px; } .phone-right { margin-top: 12px; } }

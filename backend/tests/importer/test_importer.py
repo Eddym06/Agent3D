@@ -8,10 +8,9 @@ import numpy as np
 import pytest
 from build123d import Box, Color, Compound, Face, Location, Pos, Sphere, Wire, export_step
 
-from agent3d.core.runtime import REPO
 from agent3d.plugins.importer.matching import Leaf, Resolver, assign_names, clean
 
-PRENSA = REPO / "examples" / "prensa"
+PRENSA = Path(__file__).parents[1] / "data" / "prensa"
 
 
 @pytest.fixture

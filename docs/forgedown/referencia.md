@@ -48,7 +48,7 @@ Vacía la pieza y deja una pared. Va antes de lo que tenga que quedar macizo.
 | `wall` | Grosor de la pared. Longitud mayor que 0 | obligatorio; sin nombre |
 | `open` | Caras que quedan abiertas. Caras, unidas con + |  |
 
-Caras: `new`, las caras de dentro.
+Caras: `new`, todas las caras de dentro; `bottom`, el fondo. Cada una, como la de fuera.
 
 ```
 pie = add box [40, 30, 10] mm at [0, 0, 0]
@@ -737,7 +737,7 @@ Pieza alargada: un perfil que sigue un recorrido. Banda, hilo, cuerda, manguera,
 | Campo | Qué es | |
 |---|---|---|
 | `kind` | El perfil: round (d); tube (d, wall); flat (wide, thick); oval (wide, thick); square (wide); rect (wide, thick); hex (wide); dshape (wide, high); channel (wide, high, wall); angle (wide, high, wall); rope (d). `round` o `tube` o `flat` o `oval` o `square` o `rect` o `hex` o `dshape` o `channel` o `angle` o `rope` | sin nombre |
-| `through` | Por dónde pasa, con una curva suave. En un conjunto, también caras y agujeros de otras piezas (pieza.paso.cara) y around(pieza.paso.cara) para rodear una polea. Lista de [x, y, z], caras (pieza.paso.cara) y around(…) | obligatorio |
+| `through` | Por dónde pasa, con una curva suave. En un conjunto, también caras y agujeros de otras piezas (pieza.paso.cara) y around(pieza.paso.cara) para rodear una polea. Lista de [x, y, z], caras (pieza.paso.cara), spot(…) y around(…) | obligatorio |
 | `profile` | En vez de un perfil de la lista, un dibujo plano: su [0, 0] va por el recorrido, x a la derecha e y arriba. Un dibujo plano anterior |  |
 | `d` | Diámetro. Como todas estas medidas: una, dos (principio y final) o una por punto. Una medida o una lista de medidas |  |
 | `wide` | Ancho. Una medida o una lista de medidas |  |

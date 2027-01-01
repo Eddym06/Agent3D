@@ -19,18 +19,19 @@ from ...core.errors import A3DError
 from . import engine, syntax
 from .bind import first_name
 from .ops.strand import KINDS, SIZES
+from .ops.strand_ref import Found, flat
 from .registry import OPS, SHAPES
 
 HOLD = ("on", "at", "dir", "turn", "lift")  # Lo que coloca un paso: sobra cuando el recorrido ya dice dónde va
 CUT = 4  # Esquina propuesta: hasta tantas veces lo que sobresale el perfil
-Attach = Callable[[str, str], str]  # (pieza, cara) del proyecto → cómo se nombra en el texto
+Attach = Callable[[str, str, "tuple[float, float, float] | None"], str]  # (pieza, cara, punto) del proyecto → cómo se nombra en el texto
 
 
 class RoutePoint(Params):
     """Un sitio del recorrido: uno que ya estaba, un punto de la pieza en mm o una cara de otra."""
 
     keep: int | None = None  # con `at`, ese mismo punto en otro sitio
-    at: tuple[float, float, float] | None = None
+    at: tuple[float, float, float] | None = None  # con `face`, dónde se soltó, en los ejes de esa otra pieza
     part: str | None = None
     face: str | None = None
 
@@ -176,7 +177,7 @@ def _values(source: str, block: syntax.Block) -> set[str]:
 def _names(node: Any, values: set[str]) -> bool:
     """Si un sitio nombra algo por lo que pasa, en vez de decir sus coordenadas."""
     first = first_name(node)
-    return isinstance(node, syntax.Call) and node.name == "around" or first is not None and first not in values
+    return isinstance(node, syntax.Call) and node.name in ("around", "spot") or first is not None and first not in values
 
 
 def _unit(st: syntax.Stmt) -> str:
@@ -195,7 +196,7 @@ def _free(term: Term | None) -> bool:
 
 def _site(node: Any, text: str, others: dict[str, str]) -> dict[str, Any]:
     """Un sitio que se nombra: a qué pieza va y en qué parte de ella."""
-    kind = "around" if isinstance(node, syntax.Call) else "on"
+    kind = "around" if isinstance(node, syntax.Call) and node.name == "around" else "on"
     ref = syntax.show(node.args[0]) if isinstance(node, syntax.Call) and node.args else text
     mine = max((n for n in others if ref == n or ref.startswith((n + ".", n + "["))), key=len, default=None)
     rest = ref[len(mine) + 1 :] if mine else ref
@@ -410,7 +411,7 @@ def rewrite(source: str, piece: str | None, found: dict[str, tuple[Any, Any]], c
         unit = t.node.unit
         for p in change.points:
             if p.part is not None and p.face is not None:
-                texts.append(attach(p.part, p.face))
+                texts.append(attach(p.part, p.face, p.at))
                 at.append(None)
                 tied.append(True)
             elif p.at is not None:
@@ -537,8 +538,9 @@ def _rehomed(source: str, name: str, how: str) -> str:
     return source[:at] + f"\n  place {short} at [0, 0, 0]" + source[at:]
 
 
-def label_of(body: Any, face: int, piece: str) -> str:
-    """Cómo se nombra una cara en el texto. Se elige el nombre que sea solo suyo, y mejor el que dice qué es que hacia dónde mira."""
+def label_of(body: Any, face: int, piece: str, at: tuple[float, float, float] | None = None) -> str:
+    """Cómo se nombra una cara en el texto. Se elige el nombre que sea solo suyo, y mejor el que dice qué es que hacia dónde mira.
+    Si otro paso la partió en trozos con el mismo nombre, se señala el punto `at` donde se soltó, en los ejes de esa pieza."""
     f = body.shape.faces()[face]
     if f.geom_type.name not in ("PLANE", "CYLINDER", "CONE"):
         raise A3DError("face_shape", "Ahí no se puede enganchar: tiene que ser una cara plana, un agujero o un eje.", status=422)
@@ -546,10 +548,18 @@ def label_of(body: Any, face: int, piece: str) -> str:
     best = []
     for n in names:
         step, label = n.split("|", 1)
-        if label.startswith("f_") or label == "new" or sum(len(x.faces) for x in body.find(step, label)) != 1:
+        roots = body.find(step, label)
+        if label.startswith("f_") or label == "new" or not roots:
             continue
-        best.append((label in engine.SIDES, label.count("["), len(label), f"{piece}.{step}{'' if label.startswith('[') else '.'}{label}"))
+        text, whole = f"{piece}.{step}{'' if label.startswith('[') else '.'}{label}", sum(len(x.faces) for x in roots) == 1
+        if not whole:
+            if at is None or f.geom_type.name != "PLANE" or len(roots) != 1:
+                continue
+            center, normal = flat(Found(roots[0].faces, roots[0].center, False, np.eye(4), text))
+            u, v = (np.linalg.inv(engine.frame(center, normal, np.eye(3), 0)) @ [*at, 1.0])[:2]
+            text = f"spot({text}, [{round(float(u), 1):g}, {round(float(v), 1):g}] mm)"
+        best.append((not whole, label in engine.SIDES, label.count("["), len(label), text))
     if not best:
         raise A3DError("face_unnamed", "Esa cara no tiene un nombre propio en el diseño.", status=422, hint="Prueba con otra, o pídele a la IA que la nombre.")
-    return min(best)[3]
+    return min(best)[4]
 

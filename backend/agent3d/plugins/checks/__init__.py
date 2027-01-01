@@ -28,7 +28,7 @@ from ..fits import stack
 from ..motion.kinematics import DOFS
 from ..motion.mjc import part_mass
 from ..verify.gaps import Shapes, between
-from ..verify.walls import thin_walls
+from ..verify.walls import walls_of
 from .sweep import walk
 
 KEY = "checks/informe.json"
@@ -117,7 +117,7 @@ def items(doc: Document) -> dict[str, dict[str, Any]]:
 
 
 def _save(doc: Document, every: dict[str, dict[str, Any]]) -> None:
-    doc.ext["checks"] = {"items": {k: {"name": v["name"], "why": v["why"], "author": v["author"], "rule": v["rule"].model_dump(mode="json")} for k, v in every.items()}}
+    doc.ext["checks"] = {**doc.ext.get("checks", {}), "items": {k: {"name": v["name"], "why": v["why"], "author": v["author"], "rule": v["rule"].model_dump(mode="json")} for k, v in every.items()}}
 
 
 def _mm(v: float) -> str:
@@ -236,7 +236,7 @@ def slow(ctx: Context, doc: Document, rule: Any, tick: Any) -> Answer:
         geo = doc.geometries[doc.parts[rule.part].geometry]
         if not geo.closed or geo.volume <= 0:
             return _answer("unknown", "No es un sólido cerrado: no se puede medir la pared.")
-        _, least = thin_walls(store.mesh(geo.id), rule.min_mm)
+        _, least = walls_of(store, geo.id, rule.min_mm)
         if least is None:
             return _answer("unknown", "No se pudo medir el espesor.")
         return _answer("pass" if least >= rule.min_mm - 1e-3 else "fail", f"La pared más fina mide {_mm(least)} mm.", value=round(least, 3), limit=rule.min_mm, unit="mm", parts=[rule.part])
@@ -307,7 +307,9 @@ def report(ctx: Context, doc: Document | None = None) -> dict[str, Any]:
             else:
                 row |= old["answer"]
         out.append(row)
-    return {"checks": out, "counts": {s: sum(r["status"] == s for r in out) for s in ("pass", "fail", "unknown")},
+    from .final import last
+
+    return {"checks": out, "final": last(ctx, doc), "counts": {s: sum(r["status"] == s for r in out) for s in ("pass", "fail", "unknown")},
             "note": "Cumplir estos requisitos no demuestra que el diseño sea seguro: solo se miró lo que está escrito aquí."}
 
 
@@ -439,3 +441,6 @@ def run(ctx: Context, p: RunParams) -> dict[str, Any]:
     app.publish_project(ctx.actor)
     ctx.emit("checks.finished", {"counts": out["counts"]})
     return {**out, "measured": len(fresh)}
+
+
+from . import final  # noqa: E402, F401  Usa lo de arriba y registra la prueba final

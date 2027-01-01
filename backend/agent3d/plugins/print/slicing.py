@@ -73,6 +73,17 @@ def saved(ctx: Context) -> dict[str, Any]:
     return ctx.doc.ext.get("print", {}).get("recipe", {})
 
 
+NOZZLE = re.compile(r"(\d(?:[.,]\d+)?)\s*(?:mm\s*)?nozzle", re.IGNORECASE)
+
+
+def nozzle(ctx: Context) -> tuple[float, str | None]:
+    """La boquilla en mm y de qué impresora sale: la del proyecto o la última usada. Los perfiles la llevan en el nombre; sin impresora se supone de 0,4."""
+    printer = saved(ctx).get("printer") or remembered(ctx.app.home).get("printer")
+    found = NOZZLE.search(printer) if isinstance(printer, str) else None
+    size = float(found.group(1).replace(",", ".")) if found else 0.4
+    return (size, printer) if found and 0.1 <= size <= 1.2 else (0.4, None)
+
+
 def _memory(home: Path) -> Path:
     return home / "impresora.json"
 

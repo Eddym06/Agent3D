@@ -25,6 +25,7 @@ from ...core.models import Document, Geometry, Part
 from ...core.project import new_id
 from ..importer.revise import match_faces
 from ..motion.kinematics import matrix_pose
+from ..print import slicing
 from . import advice, assemblies, builders, engine, follow, margins, reroute, syntax, unfinished
 from .clay import meshbody
 from .evaluate import Wrong, close
@@ -156,7 +157,11 @@ def _store(ctx: Context, body: engine.Body, name: str) -> Geometry:
     return ctx.geometry.add_mesh(data, name, faces=faces)
 
 
-def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
+def _thin(ctx: Context, r: engine.Result | engine.AssemblyResult) -> list[str]:
+    return advice.walls(r, lambda name: _material(ctx.doc, name) if name else None, slicing.nozzle(ctx)[0])
+
+
+def _told(ctx: Context, r: engine.Result, g: Geometry) -> dict[str, Any]:
     out: dict[str, Any] = {"size": [round(b - a, 3) for a, b in zip(g.bbox_min, g.bbox_max, strict=True)], "volume_mm3": round(g.volume, 2), "steps": r.steps, "params": r.params}
     if r.checks:
         out |= {"checks": r.checks, "checks_ok": all(c["ok"] for c in r.checks)}
@@ -164,7 +169,7 @@ def _told(r: engine.Result, g: Geometry) -> dict[str, Any]:
         out["skipped"] = r.skipped
     if r.body.mesh:
         out["mesh"] = dict(r.body.shape.info)
-    return out | {"warnings": r.notes}
+    return out | {"warnings": [*r.notes, *_thin(ctx, r)]}
 
 
 def _advice(ctx: Context, r: engine.AssemblyResult) -> dict[str, Any]:
@@ -191,7 +196,7 @@ def _one_material(ctx: Context, source: str, r: engine.AssemblyResult) -> list[s
 def _whole(ctx: Context, source: str, r: engine.AssemblyResult, shapes: dict[str, Geometry], ids: dict[str, str] | None = None) -> dict[str, Any]:
     """Lo que se cuenta de un conjunto al crearlo o cambiarlo."""
     out = assemblies.told(r, shapes, ids) | _advice(ctx, r)
-    out["warnings"] = _one_material(ctx, source, r) + out["warnings"]
+    out["warnings"] = _one_material(ctx, source, r) + out["warnings"] + _thin(ctx, r)
     return out
 
 
@@ -310,7 +315,7 @@ def create(ctx: Context, p: CreateParams) -> dict[str, Any]:
         ctx.label = f"Diseñar «{r.name}»"[:80]
         return _brief({"name": r.name, "preview": False, "parts": list(mine), "group": made["group"], **_whole(ctx, p.source, r, shapes, assemblies.members(mine, sid)), "joint_ids": made["joints"]})
     g = _store(ctx, r.body, r.name)
-    out = {"name": r.name, "preview": p.preview, **_told(r, g)}
+    out = {"name": r.name, "preview": p.preview, **_told(ctx, r, g)}
     if p.preview:
         return out
     pid = new_id("p")
@@ -437,7 +442,7 @@ def read(ctx: Context, p: ReadParams) -> dict[str, Any]:
                 out |= _index(out.pop("source"))
     else:
         body = r.body
-        out |= _told(r, ctx.geometry.meta(mine["geometry"]))
+        out |= _told(ctx, r, ctx.geometry.meta(mine["geometry"]))
     for x in out["steps"]:
         x["faces"] = [n for n in body.labels(x["name"]) if not n.startswith(("[", "f_")) and n != "new"][:16]
     if p.faces and out["in_sync"] and body.shape is not None:
@@ -526,7 +531,7 @@ def edit(ctx: Context, p: EditParams) -> dict[str, Any]:
         out["warnings"] += done.pop("warnings") + _respected(done.pop("by_hand"))
         return _brief(out | done, differ)
     was, g = ctx.geometry.meta(part.geometry), _store(ctx, r.body, r.name)
-    out = {"part": p.part, "name": r.name, "preview": p.preview, "volume_before_mm3": round(was.volume, 2), "steps_reused": r.reused, **_told(r, g)}
+    out = {"part": p.part, "name": r.name, "preview": p.preview, "volume_before_mm3": round(was.volume, 2), "steps_reused": r.reused, **_told(ctx, r, g)}
     if p.preview:
         return out
     if g.id != was.id:
@@ -565,7 +570,7 @@ def _rerouted(ctx: Context, mine: dict[str, Any], change: reroute.RouteChange) -
     r = _read_set(ctx, mine)[0]
     one = r if isinstance(r, engine.Result) else assemblies.piece_of(r, mine["piece"])
 
-    def attach(pid: str, face: str) -> str:
+    def attach(pid: str, face: str, at: tuple[float, float, float] | None) -> str:
         other = designs(ctx.doc).get(pid)
         if other is None or not mine.get("set") or other.get("set") != mine["set"] or other["piece"] == mine["piece"]:
             raise A3DError("route_alone", "Para engancharla, la otra pieza tiene que estar en el mismo conjunto.", status=422, hint="Pídele a la IA que las junte en un conjunto.")
@@ -573,7 +578,7 @@ def _rerouted(ctx: Context, mine: dict[str, Any], change: reroute.RouteChange) -
         assert isinstance(r, engine.AssemblyResult)
         if face not in ids:
             raise A3DError("face_missing", "Esa cara ya no está.", status=409)
-        return reroute.label_of(assemblies.piece_of(r, other["piece"]).body, ids.index(face), other["piece"])
+        return reroute.label_of(assemblies.piece_of(r, other["piece"]).body, ids.index(face), other["piece"], at)
 
     return reroute.rewrite(mine["source"], mine.get("piece"), one.strands, change, getattr(one, "matrix", np.eye(4)), attach)
 

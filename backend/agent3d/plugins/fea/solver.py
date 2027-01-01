@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ...core import memory
+from ...core import memory, remember
 from ...core.errors import A3DError
 from ...core.jobs import JobContext
 from . import fast
@@ -204,7 +204,8 @@ def solve(ccx: Path, p: Problem, work: Path, job: JobContext, *, share: tuple[fl
         job.progress(share[0], label)
         try:
             with memory.room(fast.GB_PER_NODE * len(p.nodes), job, kind="resistencia"):
-                found = fast.solve(p.nodes, p.tets, p.young, p.poisson, p.constraints, p.forces, job.check)
+                key = (p.nodes, p.tets, p.young, p.poisson, list(p.constraints), *p.constraints.values(), p.forces)
+                found = remember.recall_arrays("resistencia", key, lambda: fast.solve(p.nodes, p.tets, p.young, p.poisson, p.constraints, p.forces, job.check))
             top = float(np.linalg.norm(found["displacement"], axis=1).max())
             return Solution([Frame(1, 1.0, **found)], [(1.0, top)], True, 1.0, "", own=True)
         except (fast.NotConverged, np.linalg.LinAlgError, MemoryError):

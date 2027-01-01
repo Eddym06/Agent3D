@@ -20,10 +20,12 @@ from nanocct.gp import gp_Trsf
 
 from ...core import memory
 from ...core.errors import A3DError
+from ...core.geometry import tessellate
 from ...core.materials import PRINTED, family
-from ...core.models import Motor
+from ...core.models import Motor, Spring
 from ..retouch import build as old
 from ..retouch import solid
+from ..verify.walls import least_wall
 from . import bind as b
 from . import builders, travel, twins
 from . import syntax as s
@@ -249,6 +251,7 @@ class JointOut:
     limits: tuple[float, float] | None = None  # grados o mm, según el grado de libertad
     limits2: tuple[float, float] | None = None  # mm en cylindrical (su avance)
     motor: Motor | None = None  # Motor con velocidad y esfuerzo máximo, como datos
+    spring: Spring | None = None
 
 
 @dataclass
@@ -1038,6 +1041,8 @@ class Engine:
         facts: dict[str, Any] = {"volume": Q(volume, (3, 0, 0, 0)), "area": Q(float(self.body.shape.area), (2, 0, 0, 0)), "size": {k: Q(float(hi[i] - lo[i]), LENGTH) for i, k in enumerate("xyz")}}
         if density is not None:
             facts["mass"] = Q(volume * float(density) * 1e-6, MASS)
+        if _asks_wall(rules, scope) and (thin := wall_of(self.body)) is not None:
+            facts["wall"] = Q(round(thin[0], 3), LENGTH)
         inner = Scope({**facts, **scope.values}, scope.steps)
         for x in rules:
             try:
@@ -1047,8 +1052,29 @@ class Engine:
                 sides = [value(e, inner) for e in (x.value.a, x.value.b)] if isinstance(x.value, s.Bin) else []
                 self.out.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **_off(ok, sides), **({"why": x.label} if x.label else {})})
             except Wrong as w:
-                hint = "Para usar mass, pon antes el material: material petg." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, size.x, size.y y size.z."
+                hint = "Para usar mass, pon antes el material: material petg." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, wall, size.x, size.y y size.z."
                 raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None
+
+
+WALLS = travel.Recent(300)
+
+
+def _asks_wall(rules: list[s.Stmt], scope: Scope) -> bool:
+    return "wall" not in scope.values and any("wall" in s.names(x.value) for x in rules)
+
+
+def wall_of(body: Body) -> tuple[float, np.ndarray] | None:
+    """El grosor de la pared más fina de la pieza y dónde está, medido por muestras: un pico de menos de 15 mm² no cuenta."""
+    shape = body.shape
+    if (kept := WALLS.get(id(shape))) is not None:
+        return kept[0]
+    if body.mesh:
+        data, _ = meshbody.mesh_data(body)
+        found = least_wall(data, shape.crossings)
+    else:
+        data = tessellate(shape, [SimpleNamespace(id=str(i)) for i, _ in enumerate(shape.faces())])  # type: ignore[misc]
+        found = least_wall(data, bound(solid.crossings, shape))
+    return WALLS.put(id(shape), (found,), (shape,))[0]
 
 
 class _Legacy(old.Run):
@@ -1667,7 +1693,7 @@ def _instantiate_use(source: _UseSource, prefix: str, m: np.ndarray, states: dic
         group.append(state)
     for tj in source.template.result.joints:
         j = JointOut(f"{prefix}.{tj.name}", tj.type, f"{prefix}.{tj.parent}", f"{prefix}.{tj.child}", _transformed(m, tj.origin), _transformed(m, tj.axis, True), tj.limits,
-                     tj.limits2, tj.motor)
+                     tj.limits2, tj.motor, tj.spring)
         pair = frozenset((j.parent, j.child))
         if j.name in joint_names:
             raise Wrong(f"la unión «{j.name}» ya existe.", "Pon otro nombre a la unión.")
@@ -1878,6 +1904,23 @@ def _apply_place(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, pie
     used_names.update(names)
 
 
+SPRING_EXAMPLE = "Ejemplo: spring 0.5 N/mm rest -8 mm en un slider, o spring 0.01 Nm/deg rest -20 deg en un giro. «rest» es donde no empuja; sin él, la posición de montaje."
+
+
+def _spring(kind: str, hard: Any, rest: Any, scope: Scope) -> Spring:
+    if kind in ("fixed", "ball"):
+        raise Wrong("un muelle va en una unión que gira o avanza en una dirección.", "Usa revolute, slider o cylindrical.")
+    spins = kind in ("revolute", "cylindrical")
+    unit = "Nm/deg" if spins else "N/mm"
+    k = value(hard, scope)
+    factor, dims = parse(unit)
+    if not isinstance(k, Q) or k.d != dims:
+        raise Wrong(f"la dureza del muelle va en {unit} en una unión {kind}.", SPRING_EXAMPLE)
+    if k.v <= 0:
+        raise Wrong("la dureza del muelle tiene que ser mayor que 0.", "El lado hacia el que empuja lo dice «rest».")
+    return Spring(stiffness=float(k.v / factor), rest=(b.angle if spins else b.length)(value(rest, scope)) if rest is not None else 0.0)
+
+
 def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, names: set[str], pairs: dict[frozenset[str], str]) -> JointOut:
     if stmt.when is not None:
         raise Wrong("«when» no vale en joint.", "Una unión se declara siempre.")
@@ -1903,14 +1946,14 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
         raise Wrong(f"no existe la pieza «{child_text}».{close(child_text, states)}", f"Piezas: {', '.join(states)}.")
     if parent == child:
         raise Wrong("una unión necesita dos piezas distintas.", "Elige otra pieza para la base o para la que se mueve.")
-    vals: dict[str, Any] = {"on": None, "axis": None, "at": None, "limits": None, "limits2": None, "motor": None}
+    vals: dict[str, Any] = {"on": None, "axis": None, "at": None, "limits": None, "limits2": None, "motor": None, "spring": None}
     seen: set[str] = set()
     i = 3
     while i < len(terms):
         kw = terms[i]
         i += 1
-        if not isinstance(kw, s.Name) or kw.id not in ("on", "axis", "at", "limits", "slide", "limits2", "motor"):
-            raise Wrong(f"«joint» no sabe qué hacer con «{s.show(kw)}».", "Campos: on, axis, at, limits a to b, slide a to b y motor torque|force … speed ….")
+        if not isinstance(kw, s.Name) or kw.id not in ("on", "axis", "at", "limits", "slide", "limits2", "motor", "spring"):
+            raise Wrong(f"«joint» no sabe qué hacer con «{s.show(kw)}».", "Campos: on, axis, at, limits a to b, slide a to b, motor torque|force … speed … y spring … rest ….")
         key = "limits2" if kw.id in ("slide", "limits2") else kw.id
         if key in seen:
             raise Wrong(f"«{kw.id}» está dos veces.", "Da cada campo una sola vez.")
@@ -1939,6 +1982,15 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
             if not parts:
                 raise Wrong("«motor» lleva su par o fuerza máxima y su velocidad.", "Ejemplo: motor torque 2 Nm speed 60 deg/s")
             vals["motor"] = parts
+        elif kw.id == "spring":
+            if i >= len(terms):
+                raise Wrong("falta la dureza del muelle.", SPRING_EXAMPLE)
+            hard, i, rest = terms[i], i + 1, None
+            if i < len(terms) and isinstance(terms[i], s.Name) and terms[i].id == "rest":
+                if i + 1 >= len(terms):
+                    raise Wrong("falta el valor de «rest».", SPRING_EXAMPLE)
+                rest, i = terms[i + 1], i + 2
+            vals["spring"] = (hard, rest)
         else:
             if i >= len(terms):
                 raise Wrong(f"falta el valor de «{kw.id}».", "Cada campo lleva su valor después de su nombre.")
@@ -2042,6 +2094,7 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
                 raise Wrong(f"la velocidad tiene que ser lineal en mm/s, no {unit_kind(speed_q.d) if isinstance(speed_q, Q) else 'otra cosa'}.", "Escribe, por ejemplo, 30 mm/s.")
             speed = float(speed_q.v)
         motor = Motor(kind="velocity", target=speed, max_force=effort, enabled=False)  # Dice qué motor lleva; no lo pone en marcha
+    spring = _spring(kind, *vals["spring"], scope) if vals["spring"] is not None else None
     if stmt.name in names:
         raise Wrong(f"la unión «{stmt.name}» ya existe.", "Pon otro nombre a la unión.")
     if (pair := frozenset((parent, child))) in pairs:
@@ -2049,7 +2102,7 @@ def _apply_joint(stmt: s.Stmt, states: dict[str, _PieceState], scope: Scope, nam
     names.add(stmt.name)
     pairs[pair] = stmt.name
     assert origin is not None and axis_vec is not None
-    return JointOut(stmt.name, kind, parent, child, tuple(float(round(x, 9)) for x in origin), tuple(float(round(x, 9)) for x in solid._u(axis_vec)), limits, limits2, motor)
+    return JointOut(stmt.name, kind, parent, child, tuple(float(round(x, 9)) for x in origin), tuple(float(round(x, 9)) for x in solid._u(axis_vec)), limits, limits2, motor, spring)
 
 
 def _joint_text(node: Any, scope: Scope) -> str:
@@ -2496,6 +2549,17 @@ def _outside(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> 
     return b.manifold.winding_number(p.reshape(1, 3))[0] == 0 and a.manifold.winding_number(q.reshape(1, 3))[0] == 0
 
 
+def _by_mesh(a: travel.Mesh, b: travel.Mesh, ma: np.ndarray, mb: np.ndarray) -> tuple[float, np.ndarray, np.ndarray] | None:
+    """Lo que comparten dos piezas según sus mallas, y entre qué esquinas: solo si es más de lo que explican sus errores al apoyarse una en otra."""
+    if a.manifold is None or b.manifold is None:
+        return None
+    both = a.manifold.transform(ma[:3]) ^ b.manifold.transform(mb[:3])
+    if both.volume() <= max(2 * (a.error + b.error) * both.surface_area(), 1e-2):
+        return None
+    box = both.bounding_box()
+    return float(both.volume()), np.array(box[:3]), np.array(box[3:])
+
+
 FREE = travel.Recent(4000)  # parejas de formas que ya se vio que no se cortan en ese sitio
 
 
@@ -2555,6 +2619,14 @@ def _check_overlaps(pieces: list[PieceOut], checked: Sequence[set[str]] = (), cl
                 FREE.put(pair, True, [pieces[i].body.shape, pieces[j].body.shape])
                 continue
             got = combine("keep", Body(world_shape(i)), Body(world_shape(j)), (size_of(i), size_of(j)))
+            # Con dos paredes casi pegadas el núcleo puede no ver nada, y su segunda cuenta se equivoca igual: ahí manda la malla.
+            seen = _by_mesh(*fine, pieces[i].matrix, pieces[j].matrix) if got is None or got.shape is None else None
+            if seen is not None:
+                said, hint = f"las piezas «{pieces[i].name}» y «{pieces[j].name}» se cortan: se solapan unos {seen[0]:.3g} mm³{_zone(*seen[1:])}.", _untangle(pieces[i], pieces[j])
+                if clashes is None:
+                    raise Wrong(said, hint)
+                clashes.append({"pieces": [pieces[i].name, pieces[j].name], "volume_mm3": round(seen[0], 1), "error": said, "hint": hint})
+                continue
             if got is None:
                 notes.append(f"No se pudo comprobar si «{pieces[i].name}» y «{pieces[j].name}» se cortan: revísalo con verify.")
                 continue
@@ -2747,7 +2819,10 @@ def _where(got: Body) -> str:
         box = got.shape.bounding_box()
     except Exception:
         return ""
-    low, high = np.array([box.min.X, box.min.Y, box.min.Z]), np.array([box.max.X, box.max.Y, box.max.Z])
+    return _zone(np.array([box.min.X, box.min.Y, box.min.Z]), np.array([box.max.X, box.max.Y, box.max.Z]))
+
+
+def _zone(low: np.ndarray, high: np.ndarray) -> str:
     say = lambda v: ", ".join(f"{round(float(x), 1) + 0.0:g}" for x in v)  # noqa: E731
     return f", en una zona de [{say(high - low)}] mm alrededor de [{say((low + high) / 2)}] mm"
 
@@ -2987,6 +3062,8 @@ def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, 
             masses.append(p.body.volume * float(density(str(material))) * 1e-6)
         if ok:
             facts["mass"] = Q(sum(masses), MASS)
+    if _asks_wall(rules, scope) and (least := [t[0] for p in result.pieces if p.settings.get("supply") != "buy" and (t := wall_of(p.body))]):
+        facts["wall"] = Q(round(min(least), 3), LENGTH)
     inner = Scope({**facts, **scope.values})
     for x in rules:
         try:
@@ -2996,7 +3073,7 @@ def _assembly_checks(rules: list[s.Stmt], scope: Scope, result: AssemblyResult, 
             sides = [value(e, inner) for e in (x.value.a, x.value.b)] if isinstance(x.value, s.Bin) else []
             result.checks.append({"line": x.line, "rule": s.show(x.value), "ok": ok, "value": str(sides[0]) if sides else str(ok), **_off(ok, sides), **({"why": x.label} if x.label else {})})
         except Wrong as w:
-            hint = "Para usar mass, pon antes el material en todas las piezas." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, size.x, size.y y size.z."
+            hint = "Para usar mass, pon antes el material en todas las piezas." if "«mass»" in w.message else w.hint or "Se puede medir volume, area, mass, wall, size.x, size.y y size.z."
             raise s.fail([s.Problem(x.line, w.message, hint)], "forge_failed") from None
 
 
@@ -3495,7 +3572,7 @@ def _run_assembly_block_inner(program: s.Program, block: s.Block, given: dict[st
     result.failed, result.omitted, result.clashes, result.lost, result.known = trouble.failed, trouble.omitted, clashes, trouble.lost, trouble.known
     rules = [x for x in common_stmts if x.kind == "must"]
     if trouble.failed:  # Su masa y su tamaño no serían los del conjunto entero
-        for x in [x for x in rules if _missing(x, trouble.lost) or s.names(x.value) & {"mass", "volume", "area", "size"}]:
+        for x in [x for x in rules if _missing(x, trouble.lost) or s.names(x.value) & {"mass", "volume", "area", "size", "wall"}]:
             rules.remove(x)
             trouble.omit(f"la regla must de la línea {x.line}", "", blame=WHOLE)
     _assembly_checks(rules, common_scope, result, density)

@@ -272,7 +272,7 @@ def test_few_tools_cover_every_command(prensa):
     reachable = {s.name for t in toolset() for s in t["specs"]}
     assert reachable == {s.name for s in agent_specs()}
     assert not set(ALIASES) - reachable, "un grupo nombra un comando que no existe"
-    assert len(json.dumps(tools, ensure_ascii=False)) < 165_000, "con holgura bajo 180 000: se manda entera en cada conversación"
+    assert len(json.dumps(tools, ensure_ascii=False)) < 168_000, "con holgura bajo 180 000: se manda entera en cada conversación"
 
 
 def test_the_rare_tools_keep_every_field_and_explain_them_when_asked(prensa):

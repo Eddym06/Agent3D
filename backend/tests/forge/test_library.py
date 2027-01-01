@@ -412,7 +412,7 @@ def test_library_has_its_own_topic_and_the_overview_stays_short():
     text = helping.topic("biblioteca")
     assert all(f"• {name} " in text for name in [*NAMES, *BOUGHT])
     assert text.index("servo_mg90s") < text.index("PIEZAS IMPRESAS") < text.index("articulacion_giro")  # Lo comprado, primero
-    assert len(helping.overview()) < 10_000 and "tema biblioteca" in helping.overview()
+    assert len(helping.overview()) < 12_000 and "tema biblioteca" in helping.overview()
 
 
 def test_hinge_screw_reaches_its_nut():

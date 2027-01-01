@@ -63,10 +63,10 @@ function Editor({ part }: { part: string }) {
   if (!d.in_sync) return <div className="forge"><p className="forge-error"><strong>{t("forge.drift")}</strong><small>{t("forge.driftHint")}</small></p><div className="forge-row"><Button icon={ArrowCounterClockwise} busy={saving} onClick={() => void change({ source: d.source, drift: "discard" })}>{t("forge.back")}</Button></div></div>;
   const now = live ?? d, warnings = now.warnings;
   return <div className="forge" data-busy={saving || (key !== version) || undefined}>
-    {d.routes.length > 0 && <RouteCard d={d} />}
+    {d.routes.length > 0 && <>{trouble}<RouteCard d={d} /></>}
     {d.params.length ? d.params.map((p) => <Measure key={p.name} p={p} value={moving[p.name] ?? p.value} />) : !d.routes.length && <p className="muted">{t("forge.noMeasures")}</p>}
     <p className="forge-size"><span className="muted">{t("forge.size")}</span> <span className="mono">{now.size.map((v) => num(v, 1)).join(" × ")}</span> <small className="muted">mm</small></p>
-    {trouble}
+    {!d.routes.length && trouble}
     {!!now.checks?.length && <Rules checks={now.checks} />}
     {warnings.map((w) => <p key={w} className="forge-warn">{w}</p>)}
     <div className="forge-title"><h4>{t("forge.steps")}</h4></div>
