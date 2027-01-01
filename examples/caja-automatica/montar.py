@@ -1,11 +1,12 @@
 """Mete caja.forge en Agent3D y deja el proyecto listo: embragues con su par calculado, requisitos, estudio, pasos y orientación de impresión.
 
-Uso, desde la raíz: backend/.venv/bin/python examples/caja-automatica/montar.py [salida.a3d]
+Uso, desde la raíz: backend/.venv/bin/python examples/caja-automatica/montar.py [salida.a3d] [--sin-simular] [--final]
 """
 
 from __future__ import annotations
 
 import json
+import math
 import sys
 import tempfile
 import time
@@ -13,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from agent3d.core.runtime import Runtime
-from medidas import NEED, TIN, clutch
+from medidas import NEED, RATIO, TIN, clutch
 
 HERE = Path(__file__).parent
 TITLES = {"avance": "Embrague de avance", "directo": "Embrague directo y de atrás", "intermedio": "Freno intermedio", "bajo": "Freno bajo y de atrás"}
@@ -55,6 +56,7 @@ def build(box: Box) -> None:
     made = box.go("forge.create", source=(HERE / "caja.forge").read_text("utf-8"))
     if made.get("failed") or made.get("overlaps"):
         raise SystemExit(json.dumps({k: made.get(k) for k in ("failed", "overlaps")}, ensure_ascii=False, indent=1)[:4000])
+    box.go("project.rename", name="Caja automática de 3 marchas")
     box.go("joints.create", type="fixed", child=box.part("Carcasa"), name="Atornillada a la mesa")
     for key, (a, b) in ENDS.items():
         box.go("joints.clutch", name=TITLES[key], a=box.part(a), b=box.part(b), torque=round(clutch(key)["par_Nm"], 2))
@@ -141,20 +143,85 @@ def simulate(box: Box, gears: list[dict[str, Any]], *, duration: float, speed: f
                   targets=[{"joint": box.joint("g_entrada"), "kind": "velocity", "max_force": torque, **more.pop("drive", {"value": speed})}], **more)
 
 
+SAFETY = 2.0  # factor que se pide a las piezas impresas, elegido antes de calcular
+
+
+def write_checks(box: Box) -> None:
+    """Los requisitos y los dos estudios. La peor carga es la marcha atrás con el par de entrada de diseño: 1 + R/S veces en el freno bajo y R/S en la salida."""
+    faces = lambda pid, want: [f.id for f in box.doc.geometries[box.doc.parts[pid].geometry].faces if want(f, math.hypot(*f.center[:2]))]
+    carrier, ring = box.part(f"{PLATE_R}, placa con pilares"), box.part("Corona trasera con plato de salida")
+    cases = [("Portasatélites trasero en marcha atrás", carrier, lambda f, r: f.kind == "plane" and abs(r - 55.9) < 0.3 and f.area > 20,
+              lambda f, r: f.kind == "cylinder" and abs((f.radius or 0) - 4) < 0.05, NEED["bajo"] * TIN, "Frenado por sus dieciocho uñas; el par entero, por los tres agujeros de los bulones"),
+             ("Corona trasera en marcha atrás", ring, lambda f, r: f.kind == "plane" and abs(r - 8.6) < 0.1,
+              lambda f, r: f.kind == "other" and 44 < r < 46.5, -RATIO["R"] * TIN, "Sujeta por el hexágono del eje; el par entero, en los flancos de sus dientes"),
+             ("Tambor del sol abierto, en marcha atrás", box.part("Tambor del sol"), lambda f, r: f.kind == "plane" and 52 < r < 53.8 and f.center[2] > 72 and f.area > 3,
+              lambda f, r: f.kind == "plane" and 52 < r < 53.8 and f.center[2] < 30 and f.area > 15, TIN, "Lo que las ventanas le quitan: el par entra por las ranuras de los discos y sale por las de la campana")]
+    for name, pid, held, pushed, torque, why in cases:
+        study = box.go("fea.create_study", part=pid, name=name)["id"]
+        box.go("fea.set_fixture", study=study, faces=faces(pid, held))
+        box.go("fea.set_load", study=study, faces=faces(pid, pushed), kind="moment", value=round(torque, 2), direction="x")
+        box.go("checks.add", rule={"kind": "strength", "study": study, "min_factor": SAFETY}, why=why)
+    for rule, why in (
+        ({"kind": "no_clash"}, "Ninguna pieza se mete en otra en una vuelta entera de cada junta"),
+        ({"kind": "clearance", "a": box.part("Tambor del sol"), "b": box.part("Corona delantera con tambor de avance"), "min_mm": 0.5}, "Un tambor gira dentro del otro"),
+        ({"kind": "clearance", "a": box.part("Tambor del sol"), "b": box.part("Tapa delantera con soporte del tambor"), "min_mm": 0.2}, "El tambor gira sobre el tubo de la tapa"),
+        ({"kind": "clearance", "a": box.part("fd1"), "b": box.part("ad1"), "min_mm": 0.15}, "Los discos sueltos no se arrastran"),
+        ({"kind": "size", "max_mm": [220, 180, 180]}, "Cabe en una mesa de trabajo y se enseña entera"),
+        ({"kind": "mass", "max_kg": 4}, "Se mueve con las dos manos"),
+    ):
+        box.go("checks.add", rule=rule, why=why)
+
+
+def orient(box: Box) -> None:
+    """Cada pieza impresa, apoyada como menos soporte pide."""
+    printed = [x["id"] for x in box.go("print.parts")["parts"] if x["include"]]
+    box.go("print.orient", parts=printed)
+    box.go("print.setup", supports=True, walls=4, infill=40)
+
+
+def run_gears(box: Box) -> None:
+    """Cada marcha con 1 N·m en contra a la salida y el cambio que sube solo. Las simulaciones quedan en el proyecto, para verlas."""
+    for name in GEARS:
+        r = simulate(box, [{"name": name}], duration=1.5, speed=720, load=0.0 if name == "N" else math.copysign(1.0, RATIO[name]), load_from=0.3, title=f"Marcha {name}", shift={"start": 0.1})
+        report(r, name)
+    r = simulate(box, [{"name": "N", "up": 0}, {"name": "1", "up": 175}, {"name": "2", "up": 450, "down": 100}, {"name": "3", "down": 300}], duration=5, load=0.5, load_from=0.8,
+                 drive={"points": [{"t": 0, "value": 0}, {"t": 0.4, "value": 250}, {"t": 4, "value": 900}, {"t": 5, "value": 900}]}, shift={"seconds": 0.25, "start": 0.6}, title="Cambio automático N-1-2-3")
+    report(r, "cambio solo")
+
+
+def report(r: dict[str, Any], name: str) -> None:
+    for g in r["gears"]:
+        if g["gear"] in RATIO:
+            print(f"{name:12} {g['gear']} a {g['at_s']:.2f} s: medida {g.get('ratio', math.nan):.4f}, cuenta {RATIO[g['gear']]:.4f}")
+        else:
+            print(f"{name:12} {g['gear']} a {g['at_s']:.2f} s: no transmite")
+    print("             ", "estable" if r["stable"] else "INESTABLE", "| contactos", len(r["contacts"]), "| se atraviesan", len(r["passed_through"]), "| descartados", r["ignored_contacts"],
+          "|", {c["name"]: (c["state"], c["peak_torque_Nm"], c["lost_J"]) for c in r["clutches"] if c["peak_torque_Nm"]}, "| oscila" if r.get("hunting") else "",
+          "| dientes: factor mínimo", min((min(t["bending_factor"], t["contact_factor"]) for t in r.get("teeth") or []), default="-"))
+
+
 if __name__ == "__main__":
     started = time.time()
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else HERE / "caja-automatica.a3d").resolve()
+    out = Path(next((x for x in sys.argv[1:] if not x.startswith("-")), HERE / "caja-automatica.a3d")).resolve()
     with tempfile.TemporaryDirectory() as home:
         box = Box(Path(home))
         build(box)
         bench(box)
         assemble(box)
-        seen = box.go("steps.verify")
-        for x in seen["colliding"]:
-            print("No entra:", x["title"], [(c["part_name"], c["other_name"], c["depth_mm"], c["distance_to_go_mm"]) for c in x["collisions"][:3]])
-        print(f"Montaje: {seen['ok']} de {seen['checked']} pasos entran; sin paso: {seen['parts_without_step']}; {seen['warnings']}; anillos: {seen.get('elastic_rings')}")
+        write_checks(box)
+        orient(box)
         for key, title in TITLES.items():
             print(f"{title}: {clutch(key)['par_Nm']:.1f} N·m, pide {NEED[key] * TIN:.2f}")
+        if "--sin-simular" not in sys.argv:
+            run_gears(box)
+        if "--final" in sys.argv:
+            last = box.go("checks.final")
+            for row in last["sections"]:
+                print(f"[{row['status']}] {row['name']}: {row['text']}", *row["notes"], *[f"{x['name']}: {x['text']}" for x in row.get("rows", [])], sep="\n    ")
+            print(last["text"])
+            # Los mapas de tensión pesan 10 MB y se rehacen con fea.solve: en el ejemplo quedan solo los estudios y el veredicto.
+            for key in [k for k in box.rt.project.results if k.startswith("fea/")]:
+                del box.rt.project.results[key]
         box.go("project.save", path=str(out), overwrite=True)
         box.rt.close()
-    print(f"{out.name}: {len(box.doc.parts)} piezas, {time.time() - started:.0f} s")
+    print(f"{out.name}: {len(box.doc.parts)} piezas, {out.stat().st_size / 1e6:.1f} MB, {time.time() - started:.0f} s")

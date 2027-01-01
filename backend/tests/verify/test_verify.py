@@ -207,3 +207,13 @@ def test_a_bought_screw_in_its_bought_insert_is_not_a_finding(rt, run):
     run("forge.create", source='forgedown 1\nassembly "X" {\n  piece i "Inserto" { supply buy\n    i = add insert M3 at [0, 0, 0] }\n'
         '  piece t "Tornillo" { supply buy\n    t = add screw M3 length 8 mm head flat tapped at [0, 0, 0] }\n  place i at [0, 0, 0]\n  place t at [0, 0, 3 mm]\n  joint f = fixed i t\n}')
     assert rt.jobs.wait(run("verify.run").id, 60).result["findings"] == []
+
+
+def test_a_drum_around_another_is_not_a_press_fit(add, verify):
+    """La cara de fuera del tambor es mayor que el agujero del que lleva dentro, pero no está metida en él."""
+    add("p_out", Cylinder(55, 60) - Cylinder(52, 70), name="Tambor")
+    add("p_in", Cylinder(50.5, 40) - Cylinder(49, 50), name="Corona")
+    assert not [f for f in verify()["findings"] if f["kind"] in ("interference", "clearance")]
+    add("p_solid", Cylinder(51, 20) - Cylinder(49, 30), pos=(0, 0, 200), name="Aro")
+    add("p_plug", Cylinder(50, 10), pos=(0, 0, 200), name="Tapón")
+    assert [f for f in verify()["findings"] if f["kind"] == "interference" and {"p_solid", "p_plug"} == set(f["parts"])]

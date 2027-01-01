@@ -131,6 +131,8 @@ def cylinder_gaps(shapes: Shapes, a: str, b: str, reach: float) -> list[Gap]:
             if not common:
                 continue
             low, high = max(common, key=lambda s: s[1] - s[0])
+            if play < 0 and _inside(shapes, *((a, b) if ca.outward else (b, a)), hole, low, high):
+                continue
             exact = shapes.exact(a) and shapes.exact(b)
             way = shaft.origin - hole.origin
             way = way - hole.axis * (way @ hole.axis)
@@ -141,6 +143,31 @@ def cylinder_gaps(shapes: Shapes, a: str, b: str, reach: float) -> list[Gap]:
             out.append(Gap(a, b, ca.faces, cb.faces, play - offset, point, "cylinder", exact, 0.0 if exact else _accuracy(shapes, a, b),
                            2 * shaft.radius, 2 * hole.radius, a if ca.outward else b, offset, high - low))
     return out
+
+
+def _inside(shapes: Shapes, outer: str, inner: str, hole: _Cylinder, low: float, high: float) -> bool:
+    """¿Es `outer` un tubo con `inner` entero dentro? Su cara de fuera es mayor que cualquier agujero de `inner`, pero no está metida en él.
+    Se mira en los triángulos de ese tramo, porque una pared con ranuras no es una cara cilíndrica."""
+    def ring(pid: str) -> tuple[np.ndarray, ...]:
+        tri, normal, _, _ = shapes.triangles(pid)
+        rel = tri - hole.origin
+        along = rel @ hole.axis
+        flat = rel - along[..., None] * hole.axis
+        here = np.minimum(along.max(axis=1), high) - np.maximum(along.min(axis=1), low) > 1e-3
+        mid = flat[here].mean(axis=1)
+        return np.linalg.norm(flat[here], axis=2), np.linalg.norm(mid, axis=1), (mid * normal[here]).sum(axis=1), along[here]
+
+    skin, *_ = ring(inner)
+    _, near, facing, along = ring(outer)
+    if not len(skin) or not len(near) or near.min() <= skin.max():
+        return False
+    at = low  # la pared de dentro tiene que cubrir el tramo: si no, ahí podría ser macizo
+    wall = facing < -1e-6 * near
+    for s0, s1 in sorted(zip(along[wall].min(axis=1).tolist(), along[wall].max(axis=1).tolist(), strict=True)):
+        if s0 > at + 1e-3:
+            return False
+        at = max(at, s1)
+    return at >= high - 1e-3
 
 
 def _accuracy(shapes: Shapes, a: str, b: str) -> float:

@@ -52,6 +52,22 @@ def ring(name: str, r1: float, r2: float, z0: float, z1: float, op: str = "add")
     return turned(name, [(r1, z0), (r2, z0), (r2, z1), (r1, z1)], op)
 
 
+def sector(name: str, r1: float, r2: float, half: float, z0: float, z1: float, many: int, start: float = 0.0) -> list[str]:
+    """Ventanas o huecos en abanico: entre dos radios, `half` grados a cada lado, repetidos alrededor del eje."""
+    out = []
+    for k in range(many):
+        a, b = (math.radians(start + 360 * k / many + side * half) for side in (-1, 1))
+        p = [f"{n(r * math.cos(t))},{n(-r * math.sin(t))}" for r, t in ((r1, a), (r2, a), (r2, b), (r1, b))]
+        out += [f'{name}_d{k} = svg "M {p[0]} L {p[1]} A {n(r2)} {n(r2)} 0 0 0 {p[2]} L {p[3]} A {n(r1)} {n(r1)} 0 0 1 {p[0]} Z"',
+                f"{name}_{k} = cut {name}_d{k} h {n(z1 - z0)} mm at [0, 0, {n(z0)}] mm"]
+    return out
+
+
+def bevelled(r1: float, r2: float, z0: float, z1: float, c: float) -> list[tuple[float, float]]:
+    """Media sección de un aro con las dos esquinas de fuera achaflanadas."""
+    return [(r1, z0), (r2 - c, z0), (r2, z0 + c), (r2, z1 - c), (r2 - c, z1), (r1, z1)]
+
+
 def hexagon(name: str, across: float, z0: float, z1: float, op: str) -> list[str]:
     return [f"{name}_d = polygon sides 6 across {n(across)} mm", f"{name} = {op} {name}_d h {n(z1 - z0)} mm at [0, 0, {n(z0)}] mm"]
 
@@ -92,27 +108,33 @@ L = 110.0
 TEETH_O, WIDE_O = 12, 9.0  # estrías de los frenos en la carcasa
 front_end, rear_start = 19.0, 87.0
 piece("carcasa", "Carcasa", [
-    cyl("cuerpo", RO, 0, L), cyl("brida_d", RF, 0, 9), cyl("brida_t", RF, L - 9, L),
-    "patas = add box [110, 24, 16] mm at [[0, -83, 9], [0, -83, 85]] mm",
+    cyl("cuerpo", RO, 0, L), turned("brida_d", bevelled(60, RF, 0, 9, 1.5)), turned("brida_t", bevelled(60, RF, L - 9, L, 1.5)),
+    f"nervio = {rim(RO - 1, RO + 4, 8, 5)}", f"nervios = add nervio h {n(L - 16)} mm at [0, 0, 8] mm",
+    cyl("refuerzo_d", 6.5, 0, 10, at=spots(76.5, 8, 8, 22.5)), cyl("refuerzo_t", 6.5, 0, 10, at=spots(76.5, 8, L - 18, 22.5)),
+    'pata = trace [[-70, -95, 1], [70, -95, 1], [70, -87, 2], [50, -87, 4], [42, -56, 4], [-42, -56, 4], [-50, -87, 4], [-70, -87, 2]] mm',
+    "patas = add pata h 16 mm at [[0, 0, 9], [0, 0, 85]] mm",
     cyl("hueco", RC, -1, L + 1, "cut"),
     f"estria = {rim(RC - 1, RC + 1.9, TEETH_O, WIDE_O + 0.5)}",
     f"estria_d = cut estria h {n(front_end + 1)} mm at [0, 0, -1] mm",
     f"estria_t = cut estria h {n(L - rear_start + 1)} mm at [0, 0, {n(rear_start)}] mm",
     ring("tope_d", 58.0, RC + 0.5, front_end, front_end + 4), ring("tope_t", 58.0, RC + 0.5, rear_start - 4, rear_start),
-    "ventana = cut box [84, 60, 50] mm at [0, 62, 30] mm",
+    'ventana_d = svg "M -50,-20 A 8 8 0 0 1 -42,-28 L 42,-28 A 8 8 0 0 1 50,-20 L 50,20 A 8 8 0 0 1 42,28 L -42,28 A 8 8 0 0 1 -50,20 Z"',
+    "ventana = cut ventana_d h 60 mm at [0, 32, 53] mm dir y",
     f"roscas_d = cut cylinder d 4.2 mm h 15 mm at {spots(76.5, 8, -1, 22.5)}",
     f"roscas_t = cut cylinder d 4.2 mm h 15 mm at {spots(76.5, 8, L - 14, 22.5)}",
-    "anclajes = cut cylinder d 6.5 mm h 30 mm at [[-46, -100, 17], [46, -100, 17], [-46, -100, 93], [46, -100, 93]] mm dir y",
+    "anclajes = cut cylinder d 6.5 mm h 30 mm at [[-61, -100, 17], [61, -100, 17], [-61, -100, 93], [61, -100, 93]] mm dir y",
 ], None, CASE, "petg")
 piece("tapa_d", "Tapa delantera con soporte del tambor", [
-    turned("t", [(8.5, -10), (RF, -10), (RF, 0), (17, 0), (17, 20), (11.0, 20), (11.0, 0), (8.5, 0)]),
+    turned("t", [(8.5, -10), (RF - 2, -10), (RF, -8), (RF, 0), (17, 0), (17, 20), (11.0, 20), (11.0, 0), (8.5, 0)]),
     cyl("asiento", 14.0, -10.01, -3, "cut"),
+    sector("aligera", 32, 66, 17, -10.01, -6, 8),
     f"pasos = cut cylinder d 5.5 mm h 12 mm at {spots(76.5, 8, -11, 22.5)}",
     f"roscas = cut cylinder d 2.5 mm h 7 mm at {spots(19.5, 3, -10.01, 30)}",
 ], "carcasa", CASE, "petg")
 piece("tapa_t", "Tapa trasera", [
-    turned("t", [(10.4, L), (RF, L), (RF, L + 12), (10.4, L + 12)]),
+    turned("t", [(10.4, L), (RF, L), (RF, L + 10), (RF - 2, L + 12), (10.4, L + 12)]),
     cyl("asiento", 16.0, L + 3, L + 12.01, "cut"),
+    sector("aligera", 34, 66, 17, L + 7, L + 12.01, 8),
     f"pasos = cut cylinder d 5.5 mm h 14 mm at {spots(76.5, 8, L - 1, 22.5)}",
     f"roscas = cut cylinder d 2.5 mm h 7 mm at {spots(21.5, 3, L + 5.01, 30)}",
 ], "carcasa", CASE, "petg")
@@ -178,8 +200,8 @@ piece("eje_in", "Eje de entrada", [
     "rosca = cut cylinder d 4.2 mm h 14 mm at [0, 0, -46.01] mm",
 ], None, STEEL, "steel", "make")
 piece("volante", "Volante de entrada, en el sitio del convertidor", [
-    turned("v", [(0, -44), (14, -44), (14, -40), (50, -40), (50, -31), (14, -31), (14, -28), (9.2, -28), (9.2, -10.05), (0, -10.05)]), hexagon("hex", HEX_IN + 0.2, -45, -30.05, "cut"), cyl("paso", 7.6, -30.1, -9, "cut"),
-    f"aligera = cut cylinder d 20 mm h 12 mm at {spots(32, 6, -41)}",
+    turned("v", [(0, -44), (14, -44), (14, -40), (49, -40), (50, -39), (50, -32), (49, -31), (14, -31), (14, -28), (9.2, -28), (9.2, -10.05), (0, -10.05)]), hexagon("hex", HEX_IN + 0.2, -45, -30.05, "cut"), cyl("paso", 7.6, -30.1, -9, "cut"),
+    f"aligera = cut cylinder d 24 mm h 12 mm at {spots(32, 6, -41)}",
 ], "eje_in", INPUT, "steel", "make")
 piece("cubo_in", "Cubo de entrada", [
     f"estria = {rim(HUB, HUB_TIP, NH, WH)}", "c = add estria h 33 mm at [0, 0, 11] mm", cyl("hueco", 26.8, 10, 45, "cut"),
@@ -191,6 +213,7 @@ piece("arandela", "Arandela de empuje de bronce", [ring("a", 17.3, 23, 0.1, 1.9)
 piece("tambor", "Tambor del sol", [
     f"fuera = {rim(BT - 1, BL, NB, WB)}", "zona_freno = add fuera h 17 mm at [0, 0, 2] mm", cyl("c", BT, 2, 79),
     f"dentro = {rim(DR, DG, ND, WD)}", "ranuras = cut dentro h 74 mm at [0, 0, 6] mm",
+    sector("ventana", 50, 58, 22, 30, 71, 6, 15),
     ring("nucleo", 17 + FREE, 21.0, 2, 18.5), cyl("paso", 17 + FREE, 1, 7, "cut"),
     ring("aro_1", DR - 0.5, DG + 0.1, 24.5, 24.5 + CLIP + 0.1, "cut"), ring("aro_2", DR - 0.5, DG + 0.1, 72.2, 73.5, "cut"), ring("aro_3", DR - 0.5, DG + 0.1, 76.5, 77.8, "cut"),
 ], "sol", DRUM, "petg")
@@ -207,6 +230,7 @@ piece("campana", "Campana del sol", [
     f"estria = cut gear module {n(M)} mm teeth {S} h 10 mm at [0, 0, 70] mm",
     f"ventanas = cut cylinder d 11 mm h 10 mm at {spots(38, 9, 70)}",
 ], "sol", DRUM, "petg")
+WR1 = 7.0  # la corona delantera es más estrecha que sus satélites: así se ven engranar por la ventana
 Z1, Z2 = 56.5, 84.5  # dónde empieza cada juego de ruedas
 GEAR = f"gear module {n(M)} mm teeth"
 piece("sol", "Sol común", [f"r = add {GEAR} {S} h {n(Z2 + W - Z1)} mm gap 0.1 mm bore 24 mm at [0, 0, {n(Z1)}] mm"], None, DRUM, "nylon")
@@ -215,8 +239,8 @@ copies("casquillo", [("casquillo_1", Z1), ("casquillo_2", Z2 + W - 12)], "sol")
 
 # ================= Corona delantera, con el tambor de avance =================
 piece("corona_d", "Corona delantera con tambor de avance", [
-    cyl("c", RR + 3, 27.3, Z1 + W), f"dentro = {rim(RR, RG, NR, WR)}", "ranuras = cut dentro h 21 mm at [0, 0, 26.3] mm",
-    cyl("vacio", RR, 51.3, Z1 + W + 1, "cut"), f"r = add {GEAR} {R} h {n(W)} mm gap 0.1 mm internal outer {n(2 * RR + 2)} mm turn 2.5 deg at [0, 0, {n(Z1)}] mm",
+    cyl("c", RR + 3, 27.3, Z1 + WR1), f"dentro = {rim(RR, RG, NR, WR)}", "ranuras = cut dentro h 21 mm at [0, 0, 26.3] mm",
+    cyl("vacio", RR, 51.3, Z1 + W + 1, "cut"), sector("ventana", 46, 52, 5.5, 31.5, 46, 12, 15), f"r = add {GEAR} {R} h {n(WR1)} mm gap 0.1 mm internal outer {n(2 * RR + 2)} mm turn 2.5 deg at [0, 0, {n(Z1)}] mm",
     ring("cubo", 6.0, 14, 47.3, 51.8), cyl("paso", 6.4 + FREE, 46, 53, "cut"), ring("aro", RR - 0.5, RG + 0.1, 28.2, 29.5, "cut"),
 ], None, RING, "petg")
 clip("clip_a", "Anillo elástico del embrague de avance", RR - 1.3, RG - 0.1, CLIP)
@@ -258,7 +282,7 @@ piece("corona_t", "Corona trasera con plato de salida", [
 ], "eje_out", OUT, "petg")
 piece("separador", "Separador del rodamiento trasero", [ring("s", 7.6, 10.0, 105.45, L + 2.95)], "eje_out", STEEL, "steel", "make")
 piece("brida", "Brida de salida", [
-    turned("b", [(0, L + 12.05), (9.2, L + 12.05), (9.2, 135.5), (13, 135.5), (13, 140), (28, 140), (28, 146), (0, 146)]), hexagon("hex", HEX_C + 0.2, 135.9, 147, "cut"), cyl("paso", 7.6, L + 11, 136, "cut"), f"agujeros = cut cylinder d 5.5 mm h 8 mm at {spots(21, 4, 139, 45)}",
+    turned("b", [(0, L + 12.05), (9.2, L + 12.05), (9.2, 135.5), (13, 135.5), (13, 140), (27, 140), (28, 141), (28, 145), (27, 146), (0, 146)]), hexagon("hex", HEX_C + 0.2, 135.9, 147, "cut"), cyl("paso", 7.6, L + 11, 136, "cut"), f"agujeros = cut cylinder d 5.5 mm h 8 mm at {spots(21, 4, 139, 45)}",
 ], "eje_out", OUT, "steel", "make")
 
 # ================= Satélites =================
